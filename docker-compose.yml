@@ -4,11 +4,20 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # 127.0.0.1, not localhost: on this machine localhost resolves to ::1 first,
-        # and Docker Desktop's IPv6 relay resets connections to published container ports.
+        # Relative: the browser calls the same address it loaded the app from, and
+        # this container's nginx forwards /v1 to the backend (see nginx.conf). So the
+        # image works on any host/IP without a rebuild, and no CORS is involved.
         # /v1 matches the backend's global API prefix (main.ts's app.setGlobalPrefix).
-        VITE_API_BASE_URL: http://127.0.0.1:3000/v1
+        VITE_API_BASE_URL: /v1
     container_name: insyx-frontend
+    restart: unless-stopped
     ports:
       # Moved off 8080 — insyx-database's Trino Web UI also claims host port 8080.
       - "8081:80"
+    networks:
+      - insyx
+
+networks:
+  # Created by insyx-backend's docker-compose.yml — start the backend first.
+  insyx:
+    external: true

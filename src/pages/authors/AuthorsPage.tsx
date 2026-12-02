@@ -48,7 +48,6 @@ function AuthorSkeletonRows() {
     <>
       {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
         <tr key={i} className="searchTr searchTrSkeleton">
-          <td className="searchTd searchTdCheck" />
           <td className="searchTd searchColCompact searchTdCountrySep"><div className="uiSkel" style={{ height: 12, width: 28 }} /></td>
           <td className="searchTd searchTdTitle">
             <div className="authorsNameCell">
@@ -95,8 +94,6 @@ export default function AuthorsPage() {
     decodeSorts(initialParams.get('sortBy'), initialParams.get('sortDir'), SORT_KEYS, [{ key: 'worksCount', dir: 'desc' }]),
   );
 
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const selectAllRef = useRef<HTMLInputElement>(null);
 
   // Offset reset lives in the SAME callback as each filter's own state
   // update (here, and in every filter's onChange below) rather than a
@@ -162,28 +159,9 @@ export default function AuthorsPage() {
   const total = data?.total ?? 0;
   const error = isError ? 'Failed to load authors.' : null;
 
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate = selectedIds.size > 0 && selectedIds.size < items.length;
-    }
-  }, [selectedIds, items]);
-
   function handleSort(key: SortKey, e: React.MouseEvent) {
     setOffset(0);
     setSorts((prev) => toggleSort(prev, key, e.shiftKey));
-  }
-
-  function toggleSelect(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-
-  function toggleSelectAll() {
-    setSelectedIds(selectedIds.size === items.length ? new Set() : new Set(items.map((a) => a.author_id)));
   }
 
   function clearMoreFilters() {
@@ -307,20 +285,6 @@ export default function AuthorsPage() {
         )}
       </div>
 
-      {selectedIds.size > 0 && (
-        <div className="searchSelectionBar">
-          <span className="searchSelectionCount">
-            {selectedIds.size} author{selectedIds.size !== 1 ? 's' : ''} selected
-          </span>
-          <button className="uiBtn uiBtnSecondary" disabled title="Coming soon">
-            Open
-          </button>
-          <button className="uiBtn uiBtnGhost" onClick={() => setSelectedIds(new Set())}>
-            Clear
-          </button>
-        </div>
-      )}
-
       <section className="uiCard searchResultsCard">
         <div className="uiCardHead">
           <div className="uiCardTitle">
@@ -359,15 +323,6 @@ export default function AuthorsPage() {
             <table className="searchTable">
               <thead>
                 <tr>
-                  <th className="searchTh searchThCheck">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      checked={items.length > 0 && selectedIds.size === items.length}
-                      onChange={toggleSelectAll}
-                      disabled={loading}
-                    />
-                  </th>
                   <th
                     className="searchTh searchColCompact searchThCountry searchThCountrySep"
                     onClick={(e) => handleSort('country', e)}
@@ -412,12 +367,9 @@ export default function AuthorsPage() {
                   items.map((a) => (
                     <tr
                       key={a.author_id}
-                      className={`searchTr${selectedIds.has(a.author_id) ? ' searchTrSelected' : ''}`}
+                      className="searchTr"
                       onClick={() => navigate(`/author/${a.author_id}`)}
                     >
-                      <td className="searchTd searchTdCheck" onClick={(e) => toggleSelect(a.author_id, e)}>
-                        <input type="checkbox" checked={selectedIds.has(a.author_id)} onChange={() => {}} />
-                      </td>
                       <td className="searchTd searchColCompact searchTdCountrySep">
                         {a.country_code || '—'}
                       </td>

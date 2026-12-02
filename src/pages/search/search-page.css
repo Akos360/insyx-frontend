@@ -70,25 +70,6 @@
   height: 40px;
 }
 
-/* ─── Selection bar ───────────────────────────────────────────────────── */
-
-.searchSelectionBar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 16px;
-  background: var(--panel-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  flex-shrink: 0;
-}
-
-.searchSelectionCount {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--accent-text);
-}
-
 /* ─── Results card ────────────────────────────────────────────────────── */
 
 .searchResultsCard {
@@ -151,12 +132,6 @@
      itself getting tight rather than forcing an overflow). */
   border-collapse: collapse;
   table-layout: fixed;
-}
-
-.searchThCheck {
-  width: 40px;
-  text-align: center;
-  padding: 0 8px;
 }
 
 .searchTh {
@@ -265,24 +240,6 @@
   font-weight: 700;
   line-height: 1;
   color: var(--accent-text);
-}
-
-.searchTdCheck {
-  width: 40px;
-  text-align: center;
-  padding: 0 8px;
-}
-
-.searchTdCheck input,
-.searchThCheck input {
-  accent-color: var(--primary);
-  cursor: pointer;
-  width: 15px;
-  height: 15px;
-}
-
-.searchTrSelected {
-  background: var(--accent-soft);
 }
 
 .searchTr {

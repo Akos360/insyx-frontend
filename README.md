@@ -46,7 +46,7 @@ cp .env.example .env
 
 | Variable | Description |
 |---|---|
-| `VITE_API_BASE_URL` | Backend base URL (default: `http://127.0.0.1:3000`) |
+| `VITE_API_BASE_URL` | Backend base URL for the Vite dev server (`http://127.0.0.1:3000/v1`); the Docker build overrides it with `/v1` |
 | `VITE_MAPTILER_KEY` | MapTiler API key — free at [maptiler.com](https://maptiler.com) |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth Client ID for Sign in with Google (Identity Services ID-token flow, no client secret) — see `.env.example` for how to create one |
 
@@ -160,7 +160,7 @@ npm run test:watch  # unit tests in watch mode
 docker compose up --build frontend
 ```
 
-Frontend served at `http://127.0.0.1:8081`. Backend must be running on `http://127.0.0.1:3000`. Use `127.0.0.1`, not `localhost` — on this project's Windows/Docker Desktop setup, `localhost` can resolve to `::1` and reset the connection.
+Frontend served at `http://127.0.0.1:8081`. Start the backend container first: its compose file creates the `insyx` Docker network this one joins, and this container's nginx forwards `/v1/...` to it there (the Docker image is built with `VITE_API_BASE_URL=/v1`). For a server deployment see `insyx-backend/README.md`, "Deploy to a Server". Use `127.0.0.1`, not `localhost` — on this project's Windows/Docker Desktop setup, `localhost` can resolve to `::1` and reset the connection.
 
 To rebuild without cache:
 

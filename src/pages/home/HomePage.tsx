@@ -10,7 +10,7 @@ const HeroGradient = lazy(() => import("./HeroGradient"));
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { login, register } = useAuth();
+  const { user, login, register } = useAuth();
   const [mode, setMode] = useState<"login" | "register">("login");
   const isRegister = mode === "register";
 
@@ -62,6 +62,10 @@ export default function HomePage() {
             activity unfold on a live 3D globe — all from OpenAlex's open scholarly dataset,
             in one continuous session.
           </p>
+          {/* Every data page is public; only settings need an account. */}
+          <Link to="/explore" className="homeBrowseLink">
+            {user ? "Continue to the app" : "Browse without an account"} →
+          </Link>
         </div>
 
         <div className="homeThemeToggleWrap">

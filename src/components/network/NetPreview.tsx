@@ -135,10 +135,7 @@ export default function NetPreview() {
       </svg>
 
       <div className="netPreviewLabel">
-        <div className="netPreviewDots">
-          <span /><span /><span />
-        </div>
-        Loading network
+        Citation network · in development
       </div>
     </>
   );

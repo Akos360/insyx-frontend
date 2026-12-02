@@ -60,6 +60,21 @@
   line-height: 1.7;
 }
 
+.homeBrowseLink {
+  display: inline-block;
+  margin-top: 24px;
+  color: var(--app-text);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.homeBrowseLink:hover,
+.homeBrowseLink:focus-visible {
+  color: var(--app-accent);
+}
+
 .homePanel {
   position: relative;
   z-index: 2;

@@ -72,7 +72,6 @@ function SearchSkeletonRows() {
     <>
       {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
         <tr key={i} className="searchTr searchTrSkeleton">
-          <td className="searchTd searchTdCheck" />
           <td className="searchTd searchTdTitle">
             <div className="uiSkel" style={{ height: 13, width: `${60 + (i % 3) * 10}%`, marginBottom: 6 }} />
             <div className="uiSkel" style={{ height: 11, width: `${30 + (i % 4) * 8}%` }} />
@@ -122,8 +121,6 @@ export default function SearchPage() {
     decodeSorts(initialParams.get("sortBy"), initialParams.get("sortDir"), SORT_KEYS, [{ key: "citedByCount", dir: "desc" }]),
   );
 
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const selectAllRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
 
   // Debounced so every keystroke doesn't hit the lakehouse. The offset reset
@@ -201,33 +198,9 @@ export default function SearchPage() {
   const total = data?.total ?? 0;
   const error = isError ? "Failed to load works." : null;
 
-  useEffect(() => {
-    if (selectAllRef.current) {
-      selectAllRef.current.indeterminate =
-        selectedIds.size > 0 && selectedIds.size < items.length;
-    }
-  }, [selectedIds, items]);
-
   function handleSort(key: SortKey, e: React.MouseEvent) {
     setOffset(0);
     setSorts((prev) => toggleSort(prev, key, e.shiftKey));
-  }
-
-  function toggleSelect(id: string, e: React.MouseEvent) {
-    e.stopPropagation();
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
-      return next;
-    });
-  }
-
-  function toggleSelectAll() {
-    setSelectedIds(
-      selectedIds.size === items.length
-        ? new Set()
-        : new Set(items.map((w) => w.id))
-    );
   }
 
   function clearMoreFilters() {
@@ -408,20 +381,6 @@ export default function SearchPage() {
         )}
       </div>
 
-      {selectedIds.size > 0 && (
-        <div className="searchSelectionBar">
-          <span className="searchSelectionCount">
-            {selectedIds.size} paper{selectedIds.size !== 1 ? "s" : ""} selected
-          </span>
-          <button className="uiBtn uiBtnSecondary" disabled title="Coming soon">
-            Open
-          </button>
-          <button className="uiBtn uiBtnGhost" onClick={() => setSelectedIds(new Set())}>
-            Clear
-          </button>
-        </div>
-      )}
-
       <section className="uiCard searchResultsCard">
         <div className="uiCardHead">
           <div className="uiCardTitle">
@@ -460,15 +419,6 @@ export default function SearchPage() {
             <table className="searchTable">
               <thead>
                 <tr>
-                  <th className="searchTh searchThCheck">
-                    <input
-                      ref={selectAllRef}
-                      type="checkbox"
-                      checked={items.length > 0 && selectedIds.size === items.length}
-                      onChange={toggleSelectAll}
-                      disabled={loading}
-                    />
-                  </th>
                   {cols.map((col) => (
                     <th
                       key={col.key}
@@ -494,12 +444,9 @@ export default function SearchPage() {
                   items.map((w) => (
                     <tr
                       key={w.id}
-                      className={`searchTr${selectedIds.has(w.id) ? " searchTrSelected" : ""}`}
+                      className="searchTr"
                       onClick={() => navigate(`/paper/${w.id}`)}
                     >
-                      <td className="searchTd searchTdCheck" onClick={(e) => toggleSelect(w.id, e)}>
-                        <input type="checkbox" checked={selectedIds.has(w.id)} onChange={() => {}} />
-                      </td>
                       <td className="searchTd searchTdTitle">
                         <div className="searchRowTitle"><Highlight text={w.title} query={debouncedQuery} /></div>
                         <div className="searchRowSub">{humanizeAuthors(w.authors) || "—"}</div>

@@ -24,6 +24,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // Registered from main.tsx via virtual:pwa-register instead of the
+      // injected registerSW.js, which only registers and never reloads: open
+      // tabs stayed on the old bundle after every redeploy.
+      injectRegister: false,
       devOptions: { enabled: false },
       // Without this, the plugin falls back to its own defaults (the
       // literal package name as both name/short_name, Vue's default
@@ -49,6 +53,13 @@ export default defineConfig({
         // headroom so the whole app shell (Goal 2 of the caching design)
         // actually gets precached instead of silently being skipped.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // A new service worker takes over at once instead of waiting for a
+        // SKIP_WAITING message — pages still running an older bundle (whose
+        // register script never sends it) otherwise kept the old version until
+        // every tab was closed. registerSW in main.tsx then reloads the page.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/api\.maptiler\.com\/.*/,
@@ -63,7 +74,8 @@ export default defineConfig({
         // Belt-and-suspenders alongside the runtimeCaching allowlist above:
         // the SW's SPA-shell fallback must never intercept a direct
         // navigation to the backend API.
-        navigateFallbackDenylist: [/^\/works\//, /^\/auth\//],
+        // All API routes live under /v1 (e.g. Export CSV opens /v1/works/export in a new tab).
+        navigateFallbackDenylist: [/^\/v1\//],
       },
     }),
   ],

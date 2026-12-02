@@ -37,6 +37,13 @@
   text-transform: uppercase;
 }
 
+.exploreNetPageNote {
+  max-width: 720px;
+  color: var(--app-text);
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+
 .exploreNetPageContent {
   flex: 1;
   display: grid;
