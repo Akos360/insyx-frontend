@@ -1,29 +1,26 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  LuChevronUp,
-  LuChevronDown,
-  LuChevronLeft,
-  LuChevronRight,
   LuSearch,
   LuSlidersHorizontal,
   LuDownload,
   LuX,
   LuFileX,
-  LuArrowUpDown,
 } from "react-icons/lu";
 import { searchWorks, getWorkFields, getWorkDomains, buildExportCsvUrl, type WorksQuery } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
 import { fieldColorVar } from "../../utils/fieldColor";
-import { toggleSort, encodeSorts, decodeSorts, sortPriority, type SortSpec } from "../../utils/multiSort";
-import { PAGE_SIZE_OPTIONS, pageSizeLabel } from "../../utils/pageSize";
+import { toggleSort, encodeSorts, decodeSorts, type SortSpec } from "../../utils/multiSort";
+import { parsePageSize } from "../../utils/pageSize";
 import { toSearchParams, toFiniteNumber } from "../../utils/urlSync";
 import Highlight from "../../components/common/Highlight";
+import SortableTh from "../../components/common/SortableTh";
+import Pagination from "../../components/common/Pagination";
+import ErrorState from "../../components/common/ErrorState";
 import "./search-page.css";
 
 type SortKey = "title" | "authors" | "publicationYear" | "field" | "citedByCount";
-type SortDir = "asc" | "desc";
 
 const DEFAULT_PAGE_SIZE = 50;
 const SKELETON_ROWS = 8;
@@ -54,18 +51,6 @@ const COL_WIDTH_CLASS: Partial<Record<SortKey, string>> = {
   publicationYear: "searchThYear",
   citedByCount: "searchThCitations",
 };
-
-function SortIcon({ priority, dir, showBadge }: { priority: number; dir: SortDir; showBadge: boolean }) {
-  if (priority === 0) return <LuArrowUpDown className="searchSortIdle" aria-hidden="true" />;
-  return (
-    <span className="searchSortWrap">
-      {dir === "asc"
-        ? <LuChevronUp className="searchSortActive" aria-hidden="true" />
-        : <LuChevronDown className="searchSortActive" aria-hidden="true" />}
-      {showBadge && <sup className="searchSortBadge">{priority}</sup>}
-    </span>
-  );
-}
 
 function SearchSkeletonRows() {
   return (
@@ -100,10 +85,7 @@ export default function SearchPage() {
     const raw = Math.floor(Number(initialParams.get("offset")));
     return Number.isFinite(raw) && raw > 0 && raw <= MAX_OFFSET ? raw : 0;
   });
-  const [pageSize, setPageSize] = useState(() => {
-    const raw = Number(initialParams.get("pageSize"));
-    return (PAGE_SIZE_OPTIONS as readonly number[]).includes(raw) ? raw : DEFAULT_PAGE_SIZE;
-  });
+  const [pageSize, setPageSize] = useState(() => parsePageSize(initialParams.get("pageSize"), DEFAULT_PAGE_SIZE));
 
   const [query, setQuery] = useState(() => initialParams.get("search") ?? "");
   const [debouncedQuery, setDebouncedQuery] = useState(() => initialParams.get("search") ?? "");
@@ -189,18 +171,20 @@ export default function SearchPage() {
   // "pending" but not yet "fetching" — isLoading (isPending && isFetching)
   // would be false during that window, showing the empty "No works found"
   // state for a moment before the skeleton/restored data appears.
-  const { data, isPending: loading, isError } = useQuery({
+  // isPlaceholderData: a page/filter/sort change keeps the previous rows on
+  // screen (placeholderData) while the new key loads — shown as the progress
+  // bar plus dimmed rows rather than a skeleton flash.
+  const { data, isPending: loading, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ['works', 'search', queryParams],
     queryFn: () => searchWorks(queryParams),
     placeholderData: (prev) => prev,
   });
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
-  const error = isError ? "Failed to load works." : null;
 
-  function handleSort(key: SortKey, e: React.MouseEvent) {
+  function handleSort(key: SortKey, shiftKey: boolean) {
     setOffset(0);
-    setSorts((prev) => toggleSort(prev, key, e.shiftKey));
+    setSorts((prev) => toggleSort(prev, key, shiftKey));
   }
 
   function clearMoreFilters() {
@@ -220,11 +204,6 @@ export default function SearchPage() {
 
   const moreFiltersActiveCount = [domainFilter, yearFrom, yearTo, oaOnly].filter(Boolean).length;
   const hasAnyFilter = Boolean(query || fieldFilter || moreFiltersActiveCount);
-
-  const page = Math.floor(offset / pageSize) + 1;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const rangeFrom = total === 0 ? 0 : offset + 1;
-  const rangeTo = Math.min(offset + items.length, total);
 
   const exportUrl = buildExportCsvUrl({
     search: debouncedQuery || undefined,
@@ -393,16 +372,16 @@ export default function SearchPage() {
           </a>
         </div>
 
-        {loading && (
+        {(loading || isPlaceholderData) && (
           <div className="uiProgress" role="status" aria-label="Loading works">
             <div className="uiProgressBar" />
           </div>
         )}
 
         <div className="searchTableWrap">
-          {error && <div className="searchStatus">{error}</div>}
+          {isError && <ErrorState message="Couldn't load works." onRetry={() => refetch()} retrying={isFetching} />}
 
-          {!error && !loading && items.length === 0 && (
+          {!isError && !loading && items.length === 0 && (
             <div className="searchEmptyState">
               <LuFileX aria-hidden="true" className="searchEmptyIcon" />
               <p className="searchEmptyTitle">No works found</p>
@@ -415,24 +394,20 @@ export default function SearchPage() {
             </div>
           )}
 
-          {!error && (loading || items.length > 0) && (
-            <table className="searchTable">
+          {!isError && (loading || items.length > 0) && (
+            <table className={"searchTable" + (isPlaceholderData ? " searchTableStale" : "")}>
               <thead>
                 <tr>
                   {cols.map((col) => (
-                    <th
+                    <SortableTh
                       key={col.key}
+                      sortKey={col.key}
+                      sorts={sorts}
+                      onSort={handleSort}
                       className={`searchTh${col.num ? " searchThNum" : ""} ${COL_WIDTH_CLASS[col.key] ?? ""}`}
-                      onClick={(e) => handleSort(col.key, e)}
-                      title="Click to sort. Shift+click to add another sort column."
                     >
                       {col.label}
-                      <SortIcon
-                        priority={sortPriority(sorts, col.key)}
-                        dir={sorts.find((s) => s.key === col.key)?.dir ?? "desc"}
-                        showBadge={sorts.length > 1}
-                      />
-                    </th>
+                    </SortableTh>
                   ))}
                   <th className="searchTh searchThNum searchThOA searchColCompact">OA</th>
                 </tr>
@@ -448,7 +423,12 @@ export default function SearchPage() {
                       onClick={() => navigate(`/paper/${w.id}`)}
                     >
                       <td className="searchTd searchTdTitle">
-                        <div className="searchRowTitle"><Highlight text={w.title} query={debouncedQuery} /></div>
+                        <div className="searchRowTitle">
+                          {/* stopPropagation: the row's own click handler would navigate a second time. */}
+                          <Link to={`/paper/${w.id}`} className="searchRowLink" onClick={(e) => e.stopPropagation()}>
+                            <Highlight text={w.title} query={debouncedQuery} />
+                          </Link>
+                        </div>
                         <div className="searchRowSub">{humanizeAuthors(w.authors) || "—"}</div>
                         {w.matchSnippet && (
                           <div className="searchRowSnippet">
@@ -479,42 +459,15 @@ export default function SearchPage() {
           )}
         </div>
 
-        {!loading && !error && total > 0 && (
-          <div className="searchPagination">
-            <label className="searchPageSizeControl">
-              Rows per page
-              <select
-                className="searchPageSizeSelect"
-                value={pageSize}
-                onChange={(e) => { setOffset(0); setPageSize(Number(e.target.value)); }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{pageSizeLabel(n)}</option>
-                ))}
-              </select>
-            </label>
-
-            <div className="searchPaginationNav">
-              <span className="searchPaginationRange">
-                {rangeFrom.toLocaleString()}–{rangeTo.toLocaleString()} of {total.toLocaleString()}
-              </span>
-              <button
-                className="uiBtn uiBtnGhost"
-                disabled={offset === 0}
-                onClick={() => setOffset((o) => Math.max(0, o - pageSize))}
-              >
-                <LuChevronLeft aria-hidden="true" /> Prev
-              </button>
-              <span className="searchPaginationPage">Page {page} of {totalPages}</span>
-              <button
-                className="uiBtn uiBtnGhost"
-                disabled={offset + pageSize >= total}
-                onClick={() => setOffset((o) => o + pageSize)}
-              >
-                Next <LuChevronRight aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+        {!loading && !isError && total > 0 && (
+          <Pagination
+            offset={offset}
+            pageSize={pageSize}
+            total={total}
+            itemCount={items.length}
+            onOffsetChange={setOffset}
+            onPageSizeChange={(n) => { setOffset(0); setPageSize(n); }}
+          />
         )}
       </section>
     </main>

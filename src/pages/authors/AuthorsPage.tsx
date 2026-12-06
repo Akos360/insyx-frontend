@@ -1,20 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  LuChevronUp, LuChevronDown, LuChevronLeft, LuChevronRight,
-  LuSearch, LuSlidersHorizontal, LuX, LuUserX, LuArrowUpDown, LuUser, LuDownload,
+  LuSearch, LuSlidersHorizontal, LuX, LuUserX, LuUser, LuDownload,
 } from 'react-icons/lu';
 import { searchAuthors, getAuthorCountries, buildExportAuthorsCsvUrl, type AuthorsQuery } from '../../api/works';
 import { humanizeAuthors } from '../../utils/authorNames';
-import { toggleSort, encodeSorts, decodeSorts, sortPriority, type SortSpec } from '../../utils/multiSort';
-import { PAGE_SIZE_OPTIONS, pageSizeLabel } from '../../utils/pageSize';
+import { toggleSort, encodeSorts, decodeSorts, type SortSpec } from '../../utils/multiSort';
+import { parsePageSize } from '../../utils/pageSize';
 import { toSearchParams, toFiniteNumber } from '../../utils/urlSync';
 import Highlight from '../../components/common/Highlight';
+import SortableTh from '../../components/common/SortableTh';
+import Pagination from '../../components/common/Pagination';
+import ErrorState from '../../components/common/ErrorState';
 import '../search/search-page.css';
 
 type SortKey = 'displayName' | 'worksCount' | 'citedByCount' | 'country' | 'hIndex';
-type SortDir = 'asc' | 'desc';
 
 const DEFAULT_PAGE_SIZE = 50;
 const SKELETON_ROWS = 8;
@@ -28,18 +29,6 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: 'displayName', label: 'Name' },
   { key: 'country', label: 'Country' },
 ];
-
-function SortIcon({ priority, dir, showBadge }: { priority: number; dir: SortDir; showBadge: boolean }) {
-  if (priority === 0) return <LuArrowUpDown className="searchSortIdle" aria-hidden="true" />;
-  return (
-    <span className="searchSortWrap">
-      {dir === 'asc'
-        ? <LuChevronUp className="searchSortActive" aria-hidden="true" />
-        : <LuChevronDown className="searchSortActive" aria-hidden="true" />}
-      {showBadge && <sup className="searchSortBadge">{priority}</sup>}
-    </span>
-  );
-}
 
 const SORT_KEYS = SORT_OPTIONS.map((o) => o.key);
 
@@ -76,10 +65,7 @@ export default function AuthorsPage() {
     const raw = Math.floor(Number(initialParams.get('offset')));
     return Number.isFinite(raw) && raw > 0 && raw <= MAX_OFFSET ? raw : 0;
   });
-  const [pageSize, setPageSize] = useState(() => {
-    const raw = Number(initialParams.get('pageSize'));
-    return (PAGE_SIZE_OPTIONS as readonly number[]).includes(raw) ? raw : DEFAULT_PAGE_SIZE;
-  });
+  const [pageSize, setPageSize] = useState(() => parsePageSize(initialParams.get('pageSize'), DEFAULT_PAGE_SIZE));
 
   const [query, setQuery] = useState(() => initialParams.get('search') ?? '');
   const [debouncedQuery, setDebouncedQuery] = useState(() => initialParams.get('search') ?? '');
@@ -148,20 +134,18 @@ export default function AuthorsPage() {
     limit: pageSize,
     offset,
   };
-  // isPending (not isLoading): see SearchPage.tsx for why, under
-  // PersistQueryClientProvider.
-  const { data, isPending: loading, isError } = useQuery({
+  // isPending (not isLoading) and isPlaceholderData: see SearchPage.tsx.
+  const { data, isPending: loading, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ['authors', 'search', queryParams],
     queryFn: () => searchAuthors(queryParams),
     placeholderData: (prev) => prev,
   });
   const items = data?.items ?? [];
   const total = data?.total ?? 0;
-  const error = isError ? 'Failed to load authors.' : null;
 
-  function handleSort(key: SortKey, e: React.MouseEvent) {
+  function handleSort(key: SortKey, shiftKey: boolean) {
     setOffset(0);
-    setSorts((prev) => toggleSort(prev, key, e.shiftKey));
+    setSorts((prev) => toggleSort(prev, key, shiftKey));
   }
 
   function clearMoreFilters() {
@@ -178,11 +162,6 @@ export default function AuthorsPage() {
 
   const moreFiltersActiveCount = [countryFilter, minWorks, hasOrcidOnly].filter(Boolean).length;
   const hasAnyFilter = Boolean(query || moreFiltersActiveCount);
-
-  const page = Math.floor(offset / pageSize) + 1;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const rangeFrom = total === 0 ? 0 : offset + 1;
-  const rangeTo = Math.min(offset + items.length, total);
 
   const exportUrl = buildExportAuthorsCsvUrl({
     search: debouncedQuery || undefined,
@@ -297,16 +276,16 @@ export default function AuthorsPage() {
           </a>
         </div>
 
-        {loading && (
+        {(loading || isPlaceholderData) && (
           <div className="uiProgress" role="status" aria-label="Loading authors">
             <div className="uiProgressBar" />
           </div>
         )}
 
         <div className="searchTableWrap">
-          {error && <div className="searchStatus">{error}</div>}
+          {isError && <ErrorState message="Couldn't load authors." onRetry={() => refetch()} retrying={isFetching} />}
 
-          {!error && !loading && items.length === 0 && (
+          {!isError && !loading && items.length === 0 && (
             <div className="searchEmptyState">
               <LuUserX aria-hidden="true" className="searchEmptyIcon" />
               <p className="searchEmptyTitle">No authors found</p>
@@ -319,45 +298,25 @@ export default function AuthorsPage() {
             </div>
           )}
 
-          {!error && (loading || items.length > 0) && (
-            <table className="searchTable">
+          {!isError && (loading || items.length > 0) && (
+            <table className={'searchTable' + (isPlaceholderData ? ' searchTableStale' : '')}>
               <thead>
                 <tr>
-                  <th
-                    className="searchTh searchColCompact searchThCountry searchThCountrySep"
-                    onClick={(e) => handleSort('country', e)}
-                    title="Click to sort. Shift+click to add another sort column."
-                  >
-                    Country <SortIcon priority={sortPriority(sorts, 'country')} dir={sorts.find((s) => s.key === 'country')?.dir ?? 'desc'} showBadge={sorts.length > 1} />
-                  </th>
-                  <th
-                    className="searchTh searchThTitle"
-                    onClick={(e) => handleSort('displayName', e)}
-                    title="Click to sort. Shift+click to add another sort column."
-                  >
-                    Name <SortIcon priority={sortPriority(sorts, 'displayName')} dir={sorts.find((s) => s.key === 'displayName')?.dir ?? 'desc'} showBadge={sorts.length > 1} />
-                  </th>
-                  <th
-                    className="searchTh searchThNum searchThCount"
-                    onClick={(e) => handleSort('worksCount', e)}
-                    title="Click to sort. Shift+click to add another sort column."
-                  >
-                    Papers <SortIcon priority={sortPriority(sorts, 'worksCount')} dir={sorts.find((s) => s.key === 'worksCount')?.dir ?? 'desc'} showBadge={sorts.length > 1} />
-                  </th>
-                  <th
-                    className="searchTh searchThNum searchThCitations"
-                    onClick={(e) => handleSort('citedByCount', e)}
-                    title="Click to sort. Shift+click to add another sort column."
-                  >
-                    Citations <SortIcon priority={sortPriority(sorts, 'citedByCount')} dir={sorts.find((s) => s.key === 'citedByCount')?.dir ?? 'desc'} showBadge={sorts.length > 1} />
-                  </th>
-                  <th
-                    className="searchTh searchThNum searchThHIndex"
-                    onClick={(e) => handleSort('hIndex', e)}
-                    title="h-index within this corpus. Click to sort. Shift+click to add another sort column."
-                  >
-                    h-index <SortIcon priority={sortPriority(sorts, 'hIndex')} dir={sorts.find((s) => s.key === 'hIndex')?.dir ?? 'desc'} showBadge={sorts.length > 1} />
-                  </th>
+                  <SortableTh className="searchTh searchColCompact searchThCountry searchThCountrySep" sortKey="country" sorts={sorts} onSort={handleSort}>
+                    Country
+                  </SortableTh>
+                  <SortableTh className="searchTh searchThTitle" sortKey="displayName" sorts={sorts} onSort={handleSort}>
+                    Name
+                  </SortableTh>
+                  <SortableTh className="searchTh searchThNum searchThCount" sortKey="worksCount" sorts={sorts} onSort={handleSort}>
+                    Papers
+                  </SortableTh>
+                  <SortableTh className="searchTh searchThNum searchThCitations" sortKey="citedByCount" sorts={sorts} onSort={handleSort}>
+                    Citations
+                  </SortableTh>
+                  <SortableTh className="searchTh searchThNum searchThHIndex" sortKey="hIndex" sorts={sorts} onSort={handleSort} title="h-index within this corpus. Click to sort. Shift+click to add another sort column.">
+                    h-index
+                  </SortableTh>
                 </tr>
               </thead>
               <tbody>
@@ -378,7 +337,10 @@ export default function AuthorsPage() {
                           <span className="authorsAvatar" aria-hidden="true"><LuUser size={14} /></span>
                           <div className="authorsNameCellText">
                             <div className="searchRowTitle">
-                              <Highlight text={humanizeAuthors(a.display_name) || a.author_id} query={debouncedQuery} />
+                              {/* stopPropagation: the row's own click handler would navigate a second time. */}
+                              <Link to={`/author/${a.author_id}`} className="searchRowLink" onClick={(e) => e.stopPropagation()}>
+                                <Highlight text={humanizeAuthors(a.display_name) || a.author_id} query={debouncedQuery} />
+                              </Link>
                             </div>
                             {a.orcid && <div className="searchRowSub">ORCID</div>}
                           </div>
@@ -395,42 +357,15 @@ export default function AuthorsPage() {
           )}
         </div>
 
-        {!loading && !error && total > 0 && (
-          <div className="searchPagination">
-            <label className="searchPageSizeControl">
-              Rows per page
-              <select
-                className="searchPageSizeSelect"
-                value={pageSize}
-                onChange={(e) => { setOffset(0); setPageSize(Number(e.target.value)); }}
-              >
-                {PAGE_SIZE_OPTIONS.map((n) => (
-                  <option key={n} value={n}>{pageSizeLabel(n)}</option>
-                ))}
-              </select>
-            </label>
-
-            <div className="searchPaginationNav">
-              <span className="searchPaginationRange">
-                {rangeFrom.toLocaleString()}–{rangeTo.toLocaleString()} of {total.toLocaleString()}
-              </span>
-              <button
-                className="uiBtn uiBtnGhost"
-                disabled={offset === 0}
-                onClick={() => setOffset((o) => Math.max(0, o - pageSize))}
-              >
-                <LuChevronLeft aria-hidden="true" /> Prev
-              </button>
-              <span className="searchPaginationPage">Page {page} of {totalPages}</span>
-              <button
-                className="uiBtn uiBtnGhost"
-                disabled={offset + pageSize >= total}
-                onClick={() => setOffset((o) => o + pageSize)}
-              >
-                Next <LuChevronRight aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+        {!loading && !isError && total > 0 && (
+          <Pagination
+            offset={offset}
+            pageSize={pageSize}
+            total={total}
+            itemCount={items.length}
+            onOffsetChange={setOffset}
+            onPageSizeChange={(n) => { setOffset(0); setPageSize(n); }}
+          />
         )}
       </section>
     </main>

@@ -1,20 +1,18 @@
 // @ts-ignore
 import 'echarts-gl';
 import ReactECharts from 'echarts-for-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { BsGrid } from 'react-icons/bs';
 import { LuX, LuPlus, LuMinus } from 'react-icons/lu';
 import BackLink from '../../components/common/BackLink';
-import { ChartSkeleton } from '../../components/common/Skeletons';
+import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionContent from '../../components/common/ChartSelectionContent';
 import SidebarToggle from '../../components/common/SidebarToggle';
-import {
-  getStatsByYear, getStatsByField, getStatsByType, getStatsScatter, getStatsOaByYear,
-  getStatsTypePeriod, getStatsApc, getWorkFields, type ChartFilters,
-} from '../../api/works';
+import { getStatsByYear, getWorkFields, type ChartFilters } from '../../api/works';
 import { CHART_LIST } from '../../charts/chartList';
+import { CHART_SERIES, SERIES_FETCH, type StatsSeries } from '../../charts/useWorksStats';
 import {
   buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
   encodePeriodsParam, type ChartStatsData, type PeriodRange,
@@ -24,6 +22,12 @@ import { useTheme } from '../../theme/useTheme';
 import './single-chart-page.css';
 
 const MAX_PERIODS = 12;
+// Typing "2015" shouldn't fire a request for 2, 20 and 201 on the way.
+const YEAR_DEBOUNCE_MS = 400;
+
+const EMPTY_STATS: ChartStatsData = {
+  byYear: [], byField: [], byType: [], scatter: [], oaByYear: [], typePeriod: [], apc: [],
+};
 
 function isValidPeriod(p: PeriodRange): boolean {
   return Number.isInteger(p.from) && Number.isInteger(p.to) && p.from <= p.to && p.from >= 1800 && p.to <= 2200;
@@ -91,35 +95,50 @@ export default function SingleChartPage() {
 
   const { data: fields = [] } = useQuery({ queryKey: ['work-fields'], queryFn: getWorkFields });
 
+  const [debouncedYears, setDebouncedYears] = useState({ yearFrom, yearTo });
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedYears({ yearFrom, yearTo }), YEAR_DEBOUNCE_MS);
+    return () => clearTimeout(t);
+  }, [yearFrom, yearTo]);
+
   const filters: ChartFilters = useMemo(() => ({
-    yearFrom: yearFrom === '' ? undefined : yearFrom,
-    yearTo: yearTo === '' ? undefined : yearTo,
+    yearFrom: debouncedYears.yearFrom === '' ? undefined : debouncedYears.yearFrom,
+    yearTo: debouncedYears.yearTo === '' ? undefined : debouncedYears.yearTo,
     field: field || undefined,
     is_oa: oaFilter === 'all' ? undefined : oaFilter === 'open',
-  }), [yearFrom, yearTo, field, oaFilter]);
+  }), [debouncedYears, field, oaFilter]);
 
   const filterKey = JSON.stringify(filters);
 
-  const { data: byYear = [], isPending: p1, isError: e1 } = useQuery({ queryKey: ['stats', 'by-year', filterKey], queryFn: () => getStatsByYear(filters) });
-  const { data: byField = [], isPending: p2, isError: e2 } = useQuery({ queryKey: ['stats', 'by-field', filterKey], queryFn: () => getStatsByField(filters) });
-  const { data: byType = [], isPending: p3, isError: e3 } = useQuery({ queryKey: ['stats', 'by-type', filterKey], queryFn: () => getStatsByType(filters) });
-  const { data: scatter = [], isPending: p4, isError: e4 } = useQuery({ queryKey: ['stats', 'scatter', filterKey], queryFn: () => getStatsScatter(filters) });
-  const { data: oaByYear = [], isPending: p5, isError: e5 } = useQuery({ queryKey: ['stats', 'oa-ratio', filterKey], queryFn: () => getStatsOaByYear(filters) });
-  const { data: typePeriod = [], isPending: p6, isError: e6 } = useQuery({
-    queryKey: ['stats', 'type-period', filterKey, periodsParam],
-    queryFn: () => getStatsTypePeriod({ ...filters, periods: periodsParam }),
+  // Only the shown chart's series is fetched (plus by-year for the paper
+  // count below, which is the same request for the two by-year charts).
+  const series = CHART_SERIES[meta.id];
+  const isTypePeriodSeries = series === 'typePeriod';
+  const chartQuery = useQuery<ChartStatsData[StatsSeries]>({
+    queryKey: ['stats', SERIES_FETCH[series].key, filterKey, ...(isTypePeriodSeries ? [periodsParam] : [])],
+    queryFn: () => SERIES_FETCH[series].fetch(isTypePeriodSeries ? { ...filters, periods: periodsParam } : filters),
+    // Keeps the previous chart on screen while a filter change loads, so the
+    // skeleton only shows on first load. Not across a different series or
+    // period set — those rows would be drawn with the wrong chart/labels.
+    placeholderData: (prev, prevQuery) =>
+      prevQuery?.queryKey[1] === SERIES_FETCH[series].key && prevQuery.queryKey[3] === (isTypePeriodSeries ? periodsParam : undefined)
+        ? prev
+        : undefined,
   });
-  const { data: apc = [], isPending: p7, isError: e7 } = useQuery({ queryKey: ['stats', 'apc', filterKey], queryFn: () => getStatsApc(filters) });
+  const { data: byYear = [] } = useQuery({
+    queryKey: ['stats', 'by-year', filterKey],
+    queryFn: () => getStatsByYear(filters),
+    placeholderData: (prev) => prev,
+  });
 
   // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
   // falsely false during the IndexedDB-restore window (pending but not yet
   // fetching), which would flash an empty/error chart on every hard refresh.
-  const isPending = p1 || p2 || p3 || p4 || p5 || p6 || p7;
-  const isError = e1 || e2 || e3 || e4 || e5 || e6 || e7;
+  const isReady = !chartQuery.isPending && !chartQuery.isError;
 
-  const data: ChartStatsData = useMemo(
-    () => ({ byYear, byField, byType, scatter, oaByYear, typePeriod, apc }),
-    [byYear, byField, byType, scatter, oaByYear, typePeriod, apc],
+  const data = useMemo(
+    () => ({ ...EMPTY_STATS, byYear, [series]: chartQuery.data ?? [] }) as ChartStatsData,
+    [byYear, series, chartQuery.data],
   );
 
   // by-year covers the whole corpus and is cheapest to sum for a total count.
@@ -225,9 +244,7 @@ export default function SingleChartPage() {
 
       <div className="scBody">
         <div className="scChartArea">
-          {isPending && <ChartSkeleton />}
-          {isError   && <div className="scStatus scStatusError">Failed to load data.</div>}
-          {!isPending && !isError && (
+          <ChartStatus query={chartQuery} empty={data[series].length === 0}>
             <ReactECharts
               ref={echartsRef}
               key={`${chartId}-${theme}`}
@@ -236,8 +253,8 @@ export default function SingleChartPage() {
               style={{ width: '100%', height: '100%' }}
               onEvents={{ click: handleChartClick }}
             />
-          )}
-          {isZoomable && !isPending && !isError && (
+          </ChartStatus>
+          {isZoomable && isReady && (
             <div className="scZoomControls">
               <button className="scZoomBtn" onClick={zoomIn} title="Zoom in" aria-label="Zoom in">
                 <LuPlus size={13} />
@@ -247,7 +264,7 @@ export default function SingleChartPage() {
               </button>
             </div>
           )}
-          {isTypePeriod && !isPending && !isError && (
+          {isTypePeriod && isReady && (
             <div className="scViewToggle">
               <button className="scViewToggleBtn" onClick={() => setIs3dView(v => !v)}>
                 Switch to {is3dView ? '2D' : '3D'}

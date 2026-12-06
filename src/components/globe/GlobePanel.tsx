@@ -17,6 +17,7 @@ import {
 import { humanizeAuthors } from "../../utils/authorNames";
 import { doiUrl } from "../../utils/doi";
 import Highlight from "../common/Highlight";
+import ErrorState from "../common/ErrorState";
 import type { ClickedInstitution } from "./MapGlobe";
 import "./GlobePanel.css";
 
@@ -44,7 +45,12 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
   const [instResults, setInstResults] = useState<InstitutionSummary[]>([]);
   const [workResults, setWorkResults] = useState<Work[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Bumped on every keystroke/search; a response whose number is no longer
+  // current belongs to an older query and is dropped instead of overwriting
+  // newer results.
+  const searchSeq = useRef(0);
 
   const current = nav[nav.length - 1];
 
@@ -112,9 +118,30 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
     push({ kind: "work", workId: id });
   }
 
+  async function runSearch(q: string) {
+    const seq = ++searchSeq.current;
+    setIsSearching(true);
+    setSearchFailed(false);
+    try {
+      const [insts, worksPage] = await Promise.all([
+        apiSearchInstitutions(q),
+        searchWorks({ search: q, limit: 20 }),
+      ]);
+      if (seq !== searchSeq.current) return;
+      setInstResults(insts);
+      setWorkResults(worksPage.items);
+    } catch {
+      if (seq === searchSeq.current) setSearchFailed(true);
+    } finally {
+      if (seq === searchSeq.current) setIsSearching(false);
+    }
+  }
+
   function handleQueryChange(q: string) {
     setQuery(q);
     if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchSeq.current++; // drops any in-flight response for the previous text
+    setSearchFailed(false);
     if (!q.trim()) {
       setInstResults([]);
       setWorkResults([]);
@@ -122,19 +149,7 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
       return;
     }
     setIsSearching(true);
-    searchTimer.current = setTimeout(async () => {
-      try {
-        const [insts, worksPage] = await Promise.all([
-          apiSearchInstitutions(q),
-          searchWorks({ search: q, limit: 20 }),
-        ]);
-        setInstResults(insts);
-        setWorkResults(worksPage.items);
-      } catch {
-      } finally {
-        setIsSearching(false);
-      }
-    }, 350);
+    searchTimer.current = setTimeout(() => runSearch(q), 350);
   }
 
   const showHome        = current.kind === "home" && !query.trim();
@@ -186,11 +201,15 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
 
       <div className="globePanelBody">
         {showHome && <HomeView />}
-        {showResults && (
+        {showResults && searchFailed && (
+          <ErrorState message="Search failed." onRetry={() => runSearch(query)} retrying={isSearching} />
+        )}
+        {showResults && !searchFailed && (
           <ResultsView
             institutions={instResults}
             works={workResults}
             query={query}
+            searching={isSearching}
             onInstitutionClick={openInstitution}
             onWorkClick={openWork}
           />
@@ -231,19 +250,21 @@ function ResultsView({
   institutions,
   works,
   query,
+  searching,
   onInstitutionClick,
   onWorkClick,
 }: {
   institutions: InstitutionSummary[];
   works: Work[];
   query: string;
+  searching: boolean;
   onInstitutionClick: (i: InstitutionSummary) => void;
   onWorkClick: (id: string) => void;
 }) {
   const empty = institutions.length === 0 && works.length === 0;
   return (
     <div>
-      {empty && <p className="globePanelEmptyText">No results found.</p>}
+      {empty && !searching && <p className="globePanelEmptyText">No results found.</p>}
 
       {institutions.length > 0 && (
         <section className="globePanelSection">
@@ -409,13 +430,14 @@ function InstitutionView({
 function WorkView({ workId }: { workId: string }) {
   // isPending (not isLoading): see SearchPage.tsx for why, under
   // PersistQueryClientProvider.
-  const { data: paper, isPending, isError } = useQuery({
+  const { data: paper, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['works', 'detail', workId],
     queryFn: () => getWork(workId),
   });
 
   if (isPending) return <p className="globePanelEmptyText">Loading…</p>;
-  if (isError || !paper) return <p className="globePanelEmptyText">Paper not found.</p>;
+  if (!paper && isError) return <ErrorState message="Couldn't load this paper." onRetry={refetch} retrying={isFetching} />;
+  if (!paper) return <p className="globePanelEmptyText">Paper not found.</p>;
 
   return (
     <div className="globePanelWorkDetail">

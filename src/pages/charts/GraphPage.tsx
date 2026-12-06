@@ -4,7 +4,7 @@ import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BsArrowsAngleExpand, BsSearch } from 'react-icons/bs';
-import { ChartSkeleton } from '../../components/common/Skeletons';
+import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionToast from '../../components/common/ChartSelectionToast';
 import { useTheme } from '../../theme/useTheme';
 import { CHART_LIST } from '../../charts/chartList';
@@ -13,7 +13,7 @@ import {
   type ChartStatsData,
 } from '../../charts/buildChartOption';
 import { interpretChartClick, type ChartSelection, type EChartsClickParams } from '../../charts/chartSelection';
-import { useWorksStats } from '../../charts/useWorksStats';
+import { useWorksStats, CHART_SERIES } from '../../charts/useWorksStats';
 import './graph-page.css';
 
 const SEL_PARAM = 'sel';
@@ -30,7 +30,7 @@ function readSelection(params: URLSearchParams): ChartSelection | null {
 
 export default function GraphPage() {
   const { theme } = useTheme();
-  const { data, isPending, isError } = useWorksStats();
+  const { data, queries } = useWorksStats();
   const [query, setQuery] = useState('');
   const [chartFilter, setChartFilter] = useState('all');
 
@@ -145,9 +145,7 @@ export default function GraphPage() {
               </Link>
             </div>
             <div className="graphPanelBody">
-              {isPending && <ChartSkeleton />}
-              {isError   && <div className="graphPanelStatus graphPanelStatusError">Failed to load data</div>}
-              {!isPending && !isError && (
+              <ChartStatus query={queries[CHART_SERIES[chartId]]} empty={data[CHART_SERIES[chartId]].length === 0}>
                 <ReactECharts
                   option={option}
                   style={s}
@@ -156,7 +154,7 @@ export default function GraphPage() {
                     click: (p: EChartsClickParams) => selectFromChart(chartId, p, data),
                   } : undefined}
                 />
-              )}
+              </ChartStatus>
             </div>
           </div>
         ))}

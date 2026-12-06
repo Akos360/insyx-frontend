@@ -1,16 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
+import ErrorState from '../../components/common/ErrorState';
 import { AuthorRowSkeleton, WorkRowSkeleton } from '../../components/common/Skeletons';
 import {
   getInstitution,
   getInstitutionAuthors,
   getInstitutionWorks,
   countryFlag,
-  type Work,
-  type InstitutionAuthor,
 } from '../../api/works';
 import { humanizeAuthors } from '../../utils/authorNames';
 import '../authors/author-page.css';
@@ -26,66 +25,66 @@ function humanizeSlug(value: string | null): string | null {
     .join(' ');
 }
 
+/**
+ * One "load more" list (works or authors) as an infinite query: loaded pages
+ * survive a refetch/refocus instead of collapsing back to the first page.
+ * Both lists come back from the backend already ordered most-cited-first;
+ * no client sort, since re-sorting only what's loaded so far (e.g. by title)
+ * would silently hide higher-ranked items not yet loaded.
+ */
+function useInstitutionList<T>(
+  institutionId: string,
+  list: 'works' | 'authors',
+  fetchPage: (id: string, params: { limit: number; offset: number }) => Promise<{ items: T[]; total: number }>,
+) {
+  const query = useInfiniteQuery({
+    // Own key suffix so a persisted single-page entry can't be read as pages.
+    queryKey: ['institution', institutionId, list, 'pages'],
+    queryFn: ({ pageParam }) => fetchPage(institutionId, { limit: PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + p.items.length, 0);
+      return last.items.length > 0 && loaded < last.total ? loaded : undefined;
+    },
+    enabled: !!institutionId,
+  });
+  const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
+  return { ...query, items, total: query.data?.pages[0].total ?? 0 };
+}
+
+/** Load-more button, or an inline retry if fetching the next page failed; nothing once all is loaded. */
+function LoadMore({ list, label }: { list: ReturnType<typeof useInstitutionList<unknown>>; label: string }) {
+  if (list.isFetchNextPageError) {
+    return <ErrorState message={`Couldn't load more ${label}.`} onRetry={() => list.fetchNextPage()} retrying={list.isFetchingNextPage} />;
+  }
+  if (!list.hasNextPage) return null;
+  return (
+    <button
+      type="button"
+      className="uiBtn uiBtnSecondary authorLoadMoreBtn"
+      onClick={() => list.fetchNextPage()}
+      disabled={list.isFetchingNextPage}
+    >
+      {list.isFetchingNextPage ? 'Loading…' : `Load more (${list.total - list.items.length} remaining)`}
+    </button>
+  );
+}
+
 export default function InstitutionPage() {
   const { institutionId = '' } = useParams<{ institutionId: string }>();
 
   // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
   // falsely false during the IndexedDB-restore window (pending but not yet
   // fetching), which would flash the "not found" state on every hard refresh.
-  const { data: institution, isPending, isError } = useQuery({
+  const { data: institution, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['institution', institutionId],
     queryFn: () => getInstitution(institutionId),
     enabled: !!institutionId,
   });
 
-  const { data: worksPage } = useQuery({
-    queryKey: ['institution', institutionId, 'works'],
-    queryFn: () => getInstitutionWorks(institutionId, { limit: PAGE_SIZE }),
-    enabled: !!institutionId,
-  });
-  const { data: authorsPage } = useQuery({
-    queryKey: ['institution', institutionId, 'authors'],
-    queryFn: () => getInstitutionAuthors(institutionId, { limit: PAGE_SIZE }),
-    enabled: !!institutionId,
-  });
-
-  // Each query above only ever holds its first page — "Load more" appends
-  // additional pages here instead of refetching everything. Both lists come
-  // back from the backend already ordered most-cited-first; no client sort
-  // any more, since re-sorting only what's loaded so far (e.g. by title)
-  // would silently hide higher-ranked items not yet loaded.
-  const [works, setWorks] = useState<Work[]>([]);
-  const [isLoadingMoreWorks, setIsLoadingMoreWorks] = useState(false);
-  useEffect(() => setWorks(worksPage?.items ?? []), [worksPage]);
-
-  const [authors, setAuthors] = useState<InstitutionAuthor[]>([]);
-  const [isLoadingMoreAuthors, setIsLoadingMoreAuthors] = useState(false);
-  useEffect(() => setAuthors(authorsPage?.items ?? []), [authorsPage]);
-
-  async function loadMoreWorks() {
-    if (isLoadingMoreWorks) return;
-    setIsLoadingMoreWorks(true);
-    try {
-      const next = await getInstitutionWorks(institutionId, { limit: PAGE_SIZE, offset: works.length });
-      setWorks((prev) => [...prev, ...next.items]);
-    } finally {
-      setIsLoadingMoreWorks(false);
-    }
-  }
-
-  async function loadMoreAuthors() {
-    if (isLoadingMoreAuthors) return;
-    setIsLoadingMoreAuthors(true);
-    try {
-      const next = await getInstitutionAuthors(institutionId, { limit: PAGE_SIZE, offset: authors.length });
-      setAuthors((prev) => [...prev, ...next.items]);
-    } finally {
-      setIsLoadingMoreAuthors(false);
-    }
-  }
-
-  const worksTotal = worksPage?.total ?? 0;
-  const authorsTotal = authorsPage?.total ?? 0;
+  const works = useInstitutionList(institutionId, 'works', getInstitutionWorks);
+  const authors = useInstitutionList(institutionId, 'authors', getInstitutionAuthors);
+  const authorsTotal = authors.total;
 
   if (isPending) return (
     <div className="authorPage">
@@ -123,9 +122,18 @@ export default function InstitutionPage() {
       </div>
     </div>
   );
-  if (isError || !institution) return (
+  // Unknown ids come back as a successful empty response — only that is
+  // "not found"; a failed request may well be for an institution that exists.
+  if (!institution) return (
     <div className="authorPage">
-      <div className="authorStatus">Institution not found. <Link to="/institutions">Back to institutions</Link></div>
+      {isError ? (
+        <>
+          <BackLink to="/institutions" label="All Institutions" />
+          <ErrorState message="Couldn't load this institution." onRetry={refetch} retrying={isFetching} />
+        </>
+      ) : (
+        <div className="authorStatus">Institution not found. <Link to="/institutions">Back to institutions</Link></div>
+      )}
     </div>
   );
 
@@ -188,11 +196,15 @@ export default function InstitutionPage() {
       <div className="authorBody">
         <div className="authorSection authorPapers">
           <div className="authorSectionHead">
-            <div className="authorSectionTitle">Works ({worksTotal})</div>
+            <div className="authorSectionTitle">Works ({works.total})</div>
           </div>
           <div className="authorPaperList">
-            {works.length === 0 && <div className="authorStatus">No works on record for this institution.</div>}
-            {works.map(w => (
+            {works.isPending && Array.from({ length: 4 }).map((_, i) => <WorkRowSkeleton key={i} />)}
+            {works.isError && !works.data && (
+              <ErrorState message="Couldn't load works." onRetry={works.refetch} retrying={works.isFetching} />
+            )}
+            {works.isSuccess && works.items.length === 0 && <div className="authorStatus">No works on record for this institution.</div>}
+            {works.items.map(w => (
               <Link key={w.id} to={`/paper/${w.id}`} className="authorPaperItem">
                 <div className="authorPaperMeta">
                   <span className="authorPaperYear">{w.publication_year}</span>
@@ -211,16 +223,7 @@ export default function InstitutionPage() {
               </Link>
             ))}
           </div>
-          {works.length < worksTotal && (
-            <button
-              type="button"
-              className="uiBtn uiBtnSecondary authorLoadMoreBtn"
-              onClick={loadMoreWorks}
-              disabled={isLoadingMoreWorks}
-            >
-              {isLoadingMoreWorks ? 'Loading…' : `Load more (${worksTotal - works.length} remaining)`}
-            </button>
-          )}
+          <LoadMore list={works} label="works" />
         </div>
 
         <div className="authorSection">
@@ -228,8 +231,12 @@ export default function InstitutionPage() {
             <div className="authorSectionTitle">Authors ({authorsTotal})</div>
           </div>
           <div className="authorsList">
-            {authors.length === 0 && <div className="authorStatus">No author data on record for this institution.</div>}
-            {authors.map(a => (
+            {authors.isPending && Array.from({ length: 4 }).map((_, i) => <AuthorRowSkeleton key={i} />)}
+            {authors.isError && !authors.data && (
+              <ErrorState message="Couldn't load authors." onRetry={authors.refetch} retrying={authors.isFetching} />
+            )}
+            {authors.isSuccess && authors.items.length === 0 && <div className="authorStatus">No author data on record for this institution.</div>}
+            {authors.items.map(a => (
               <Link key={a.author_id} to={`/author/${a.author_id}`} className="authorsCard">
                 <span className="authorsFlag">{countryFlag(a.country_code)}</span>
                 <div className="authorsCardBody">
@@ -247,16 +254,7 @@ export default function InstitutionPage() {
               </Link>
             ))}
           </div>
-          {authors.length < authorsTotal && (
-            <button
-              type="button"
-              className="uiBtn uiBtnSecondary authorLoadMoreBtn"
-              onClick={loadMoreAuthors}
-              disabled={isLoadingMoreAuthors}
-            >
-              {isLoadingMoreAuthors ? 'Loading…' : `Load more (${authorsTotal - authors.length} remaining)`}
-            </button>
-          )}
+          <LoadMore list={authors} label="authors" />
         </div>
       </div>
     </div>

@@ -250,3 +250,9 @@
     gap: 16px;
   }
 }
+
+.paperCopyHint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--app-text-muted, var(--text-2));
+}

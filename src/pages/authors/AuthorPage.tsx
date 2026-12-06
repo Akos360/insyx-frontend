@@ -1,11 +1,12 @@
 import ReactECharts from 'echarts-for-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
+import ErrorState from '../../components/common/ErrorState';
 import { WorkRowSkeleton, ChartSkeleton } from '../../components/common/Skeletons';
-import { getAuthor, countryFlag, type AuthorPaper } from '../../api/works';
+import { getAuthor, countryFlag } from '../../api/works';
 import { humanizeAuthors } from '../../utils/authorNames';
 import { makeThemeColors } from '../../charts/buildChartOption';
 import { useTheme } from '../../theme/useTheme';
@@ -21,31 +22,26 @@ export default function AuthorPage() {
   // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
   // falsely false during the IndexedDB-restore window (pending but not yet
   // fetching), which would flash the "not found" state on every hard refresh.
-  const { data: profile, isPending, isError } = useQuery({
-    queryKey: ['author', authorId],
-    queryFn: () => getAuthor(authorId, { limit: PAGE_SIZE }),
+  // One infinite query: page 0 carries the profile/stats, every page its
+  // slice of papers. "Load more" fetches only the next page, and a
+  // refetch/refocus re-requests the pages already loaded instead of
+  // collapsing the list back to the first one. Own key suffix so a
+  // persisted single-page ['author', id] entry can't be read as pages.
+  const {
+    data, isPending, isError, refetch, isFetching,
+    fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,
+  } = useInfiniteQuery({
+    queryKey: ['author', authorId, 'pages'],
+    queryFn: ({ pageParam }) => getAuthor(authorId, { limit: PAGE_SIZE, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => {
+      const loaded = all.reduce((n, p) => n + (p?.papers.length ?? 0), 0);
+      return last && last.papers.length > 0 && loaded < last.papersTotal ? loaded : undefined;
+    },
     enabled: !!authorId,
   });
-
-  // The query above only ever holds the first page — "Load more" appends
-  // additional pages here instead of refetching everything, so clicking it
-  // repeatedly doesn't re-request papers already on screen.
-  const [papers, setPapers] = useState<AuthorPaper[]>([]);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  useEffect(() => {
-    setPapers(profile?.papers ?? []);
-  }, [profile]);
-
-  async function loadMorePapers() {
-    if (isLoadingMore) return;
-    setIsLoadingMore(true);
-    try {
-      const next = await getAuthor(authorId, { limit: PAGE_SIZE, offset: papers.length });
-      setPapers((prev) => [...prev, ...(next?.papers ?? [])]);
-    } finally {
-      setIsLoadingMore(false);
-    }
-  }
+  const profile = data?.pages[0];
+  const papers = useMemo(() => data?.pages.flatMap((p) => p?.papers ?? []) ?? [], [data]);
 
   // Citation total, fields, active years, and both charts below are computed
   // server-side from the author's *entire* paper list (see
@@ -137,9 +133,18 @@ export default function AuthorPage() {
       </div>
     </div>
   );
-  if (isError || !profile) return (
+  // Unknown ids come back as a successful empty response — only that is
+  // "not found"; a failed request may well be for an author that exists.
+  if (!profile) return (
     <div className="authorPage">
-      <div className="authorStatus">Author not found. <Link to="/authors">Back to authors</Link></div>
+      {isError ? (
+        <>
+          <BackLink to="/authors" label="All Authors" />
+          <ErrorState message="Couldn't load this author." onRetry={refetch} retrying={isFetching} />
+        </>
+      ) : (
+        <div className="authorStatus">Author not found. <Link to="/authors">Back to authors</Link></div>
+      )}
     </div>
   );
 
@@ -234,14 +239,16 @@ export default function AuthorPage() {
               </Link>
             ))}
           </div>
-          {papers.length < profile.papersTotal && (
+          {isFetchNextPageError ? (
+            <ErrorState message="Couldn't load more works." onRetry={() => fetchNextPage()} retrying={isFetchingNextPage} />
+          ) : hasNextPage && (
             <button
               type="button"
               className="uiBtn uiBtnSecondary authorLoadMoreBtn"
-              onClick={loadMorePapers}
-              disabled={isLoadingMore}
+              onClick={() => fetchNextPage()}
+              disabled={isFetchingNextPage}
             >
-              {isLoadingMore ? 'Loading…' : `Load more (${profile.papersTotal - papers.length} remaining)`}
+              {isFetchingNextPage ? 'Loading…' : `Load more (${profile.papersTotal - papers.length} remaining)`}
             </button>
           )}
         </div>

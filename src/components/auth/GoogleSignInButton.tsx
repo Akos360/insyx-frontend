@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useAfterLoginPath } from "../../auth/afterLoginPath";
 import { useAuth } from "../../auth/useAuth";
 import { useTheme } from "../../theme/useTheme";
 import "./google-sign-in-button.css";
@@ -50,6 +51,29 @@ function loadGoogleScript(): Promise<void> {
   return scriptLoadPromise;
 }
 
+// Placeholder values shipped in .env.example / used while no real OAuth client exists.
+const PLACEHOLDER_PREFIXES = ["not-configured", "your-client-id"];
+
+// Google only accepts its button on https or localhost origins, so on a
+// plain-http deployment (or without a real client id) the button would only
+// ever fail — HomePage also uses this to hide the "or continue with" divider.
+// eslint-disable-next-line react-refresh/only-export-components
+export function isGoogleSignInAvailable(): boolean {
+  const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? "";
+  return (
+    clientId !== "" &&
+    !PLACEHOLDER_PREFIXES.some((prefix) => clientId.startsWith(prefix)) &&
+    window.isSecureContext
+  );
+}
+
+function errorMessage(err: unknown): string {
+  // Same shape HomePage reads for login/register: NestJS's { message: string | string[] }.
+  const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
+  if (Array.isArray(message)) return message.join(" ");
+  return message ?? "Google sign-in failed. Please try again.";
+}
+
 type GoogleSignInButtonProps = {
   onError?: (message: string) => void;
 };
@@ -59,9 +83,12 @@ export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps)
   const { theme } = useTheme();
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
+  const afterLogin = useAfterLoginPath();
   const buttonRef = useRef<HTMLDivElement>(null);
+  const available = isGoogleSignInAvailable();
 
   useEffect(() => {
+    if (!available) return;
     let cancelled = false;
 
     loadGoogleScript()
@@ -72,8 +99,8 @@ export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps)
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID as string,
           callback: (response) => {
             loginWithGoogle(response.credential)
-              .then(() => navigate("/explore"))
-              .catch(() => onError?.("Google sign-in failed. Please try again."));
+              .then(() => navigate(afterLogin, { replace: true }))
+              .catch((err) => onError?.(errorMessage(err)));
           },
         });
         window.google.accounts.id.renderButton(buttonRef.current, {
@@ -89,7 +116,8 @@ export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps)
     return () => {
       cancelled = true;
     };
-  }, [theme, loginWithGoogle, navigate, onError]);
+  }, [available, theme, loginWithGoogle, navigate, onError, afterLogin]);
 
+  if (!available) return null;
   return <div ref={buttonRef} className="googleSignInButton" />;
 }

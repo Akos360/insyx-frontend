@@ -1,3 +1,4 @@
+import { SESSION_EXPIRED_EVENT } from "../auth/afterLoginPath";
 import axios from "axios";
 
 export const api = axios.create({
@@ -37,6 +38,9 @@ api.interceptors.response.use(
       refreshPromise = null;
       return api(original);
     } catch {
+      // The session is over (refresh token expired or revoked): let the auth
+      // state drop the user so RequireAuth sends them to the login page.
+      window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       return Promise.reject(error);
     }
   },

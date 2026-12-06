@@ -95,17 +95,6 @@
   overflow: hidden;
 }
 
-.scStatus {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--app-text-muted);
-  font-size: 0.85rem;
-}
-
-.scStatusError { color: #e05c5c; }
-
 /* Zoom controls — same visual language as the globe's .globeBtn */
 .scZoomControls {
   position: absolute;

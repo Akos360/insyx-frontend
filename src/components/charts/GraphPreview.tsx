@@ -3,16 +3,17 @@ import { useMemo, useState } from 'react';
 import { BsChevronLeft, BsChevronRight } from 'react-icons/bs';
 import { CHART_LIST } from '../../charts/chartList';
 import { buildChartOption, makeThemeColors } from '../../charts/buildChartOption';
-import { useWorksStats } from '../../charts/useWorksStats';
+import { useWorksStats, CHART_SERIES } from '../../charts/useWorksStats';
 import { useTheme } from '../../theme/useTheme';
-import { ChartSkeleton } from '../common/Skeletons';
+import ChartStatus from './ChartStatus';
 
 const STALE = 5 * 60 * 1000;
 
 export default function GraphPreview() {
   const { theme } = useTheme();
   const [idx, setIdx] = useState(0);
-  const { data, isPending } = useWorksStats({ staleTime: STALE });
+  const { data, queries } = useWorksStats({ staleTime: STALE });
+  const series = CHART_SERIES[CHART_LIST[idx].id];
 
   const options = useMemo(() => {
     const ct = makeThemeColors(theme === 'dark');
@@ -44,14 +45,14 @@ export default function GraphPreview() {
       </div>
 
       <div style={{ position: 'absolute', inset: '28px 0 0 0', width: '100%', height: 'calc(100% - 28px)' }}>
-        {isPending ? <ChartSkeleton /> : (
+        <ChartStatus query={queries[series]} empty={data[series].length === 0}>
           <ReactECharts
             key={idx}
             option={options[idx]}
             notMerge
             style={{ width: '100%', height: '100%' }}
           />
-        )}
+        </ChartStatus>
       </div>
     </>
   );

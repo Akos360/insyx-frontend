@@ -11,11 +11,11 @@ vi.mock("../../api/works", async () => {
   return { ...actual, searchWorks: vi.fn(), getWorkFields: vi.fn(), getWorkDomains: vi.fn() };
 });
 
-function renderPage() {
+function renderPage(url = "/search") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={qc}>
-      <MemoryRouter><SearchPage /></MemoryRouter>
+      <MemoryRouter initialEntries={[url]}><SearchPage /></MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -81,5 +81,29 @@ describe("SearchPage", () => {
     );
     await waitFor(() => screen.getByText(/0 works/i));
     expect(searchWorks).toHaveBeenCalledTimes(1); // still 1 — second mount served from the (shared) QueryClient's cache
+  });
+
+  it("clamps an old ?pageSize=10000 (\"All\") link to 1000 instead of sending a limit the backend rejects", async () => {
+    renderPage("/search?pageSize=10000");
+    await waitFor(() => expect(searchWorks).toHaveBeenCalledWith(expect.objectContaining({ limit: 1000 })));
+    expect(searchWorks).not.toHaveBeenCalledWith(expect.objectContaining({ limit: 10000 }));
+  });
+
+  it("renders each title as a real link to its paper page", async () => {
+    vi.mocked(searchWorks).mockResolvedValue({
+      items: [{ id: "W1", title: "Deep Genomics", authors: "", publication_year: 2020, cited_by_count: 3, is_oa: true, field: null }] as never,
+      total: 1, limit: 50, offset: 0,
+    });
+    renderPage();
+    expect(await screen.findByRole("link", { name: "Deep Genomics" })).toHaveAttribute("href", "/paper/W1");
+  });
+
+  it("shows a retryable error state when the list fails to load", async () => {
+    vi.mocked(searchWorks).mockRejectedValueOnce(new Error("boom"));
+    renderPage();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/couldn't load works/i);
+    await userEvent.click(screen.getByRole("button", { name: /retry/i }));
+    await waitFor(() => expect(searchWorks).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 });

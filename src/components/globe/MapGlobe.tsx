@@ -7,6 +7,7 @@ import { BsCamera, BsFullscreen, BsFullscreenExit, BsEye, BsEyeSlash } from "rea
 import { useTheme } from "../../theme/useTheme";
 import { getInstitutionsMap, type InstitutionFeature, type InstitutionFeatureCollection } from "../../api/works";
 import { loadGlobeView, saveGlobeView, DEFAULT_CENTER } from "./globeViewStore";
+import GlobeFetchNotice from "./GlobeFetchNotice";
 import "./MapGlobe.css";
 
 // maplibre-gl's worker is two ES modules where the worker imports the shared
@@ -488,6 +489,10 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
   // "what does big mean right now" numbers (see withNorms).
   const [legendStats, setLegendStats] = useState({ maxAuthors: 0, maxWorks: 0 });
 
+  // Last institutions fetch failed — shown as a notice, else the globe is just silently empty.
+  const [institutionsFailed, setInstitutionsFailed] = useState(false);
+  const [isRetrying, setIsRetrying] = useState(false);
+
   useEffect(() => {
     const onChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onChange);
@@ -645,9 +650,19 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       pointSrc?.setData(toPointFC(annotated));
       polySrc?.setData(toExtrusionFC(annotated, zoom));
       setLegendStats({ maxAuthors, maxWorks });
+      setInstitutionsFailed(false);
     } catch (err) {
       console.error("[MapGlobe] institutions fetch error", err);
+      if (mapRef.current === map) setInstitutionsFailed(true);
     }
+  }
+
+  async function retryInstitutions() {
+    const map = mapRef.current;
+    if (!map) return;
+    setIsRetrying(true);
+    await doFetchInstitutions(map); // never throws — failures land in institutionsFailed
+    setIsRetrying(false);
   }
 
   // ---------------------------------------------------------------------------
@@ -726,6 +741,9 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       >
         {showInstitutions ? <BsEye size={14} /> : <BsEyeSlash size={14} />}
       </button>
+      {showInstitutions && institutionsFailed && (
+        <GlobeFetchNotice onRetry={retryInstitutions} retrying={isRetrying} />
+      )}
       {!compact && showInstitutions && (
         <InstitutionLegend isGlobe={isGlobe} maxAuthors={legendStats.maxAuthors} maxWorks={legendStats.maxWorks} />
       )}

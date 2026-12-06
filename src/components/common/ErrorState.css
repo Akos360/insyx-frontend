@@ -1,0 +1,12 @@
+.errorState {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+
+.errorStateText {
+  margin: 0;
+  color: var(--text-2, inherit);
+}

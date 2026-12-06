@@ -9,6 +9,11 @@ services:
         # image works on any host/IP without a rebuild, and no CORS is involved.
         # /v1 matches the backend's global API prefix (main.ts's app.setGlobalPrefix).
         VITE_API_BASE_URL: /v1
+        # Read from this folder's .env by compose variable substitution (see
+        # .env.example). An empty/placeholder Google client id just hides the
+        # Google button; an empty MapTiler key leaves the globe without tiles.
+        VITE_MAPTILER_KEY: ${VITE_MAPTILER_KEY:-}
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
     container_name: insyx-frontend
     restart: unless-stopped
     ports:

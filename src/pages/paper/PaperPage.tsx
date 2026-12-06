@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +16,7 @@ import {
   LuUsers,
 } from "react-icons/lu";
 import BackLink from "../../components/common/BackLink";
+import ErrorState from "../../components/common/ErrorState";
 import { countryFlag, getWork, getWorkCoAuthors, getWorkTopics } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
 import { fieldColorVar } from "../../utils/fieldColor";
@@ -38,6 +39,24 @@ function formatDate(isoDate: string | null, year: number): string {
   return parsed.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
+/** execCommand fallback for when the async Clipboard API is missing (non-secure context) or rejects. */
+function copyViaTextarea(text: string): boolean {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.setAttribute("readonly", "");
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    ta.remove();
+  }
+}
+
 const LANGUAGE_NAMES: Record<string, string> = {
   en: "English",
   de: "German",
@@ -53,7 +72,7 @@ export default function PaperPage() {
   // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
   // falsely false during the IndexedDB-restore window (pending but not yet
   // fetching), which would flash the "not found" state on every hard refresh.
-  const { data: paper, isPending, isError } = useQuery({
+  const { data: paper, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["works", "detail", id],
     queryFn: () => getWork(id!),
     enabled: !!id,
@@ -81,16 +100,34 @@ export default function PaperPage() {
 
   const [showCite, setShowCite] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const bibtexRef = useRef<HTMLPreElement>(null);
   const bibtex = useMemo(() => (paper ? buildBibTeX(paper) : ""), [paper]);
 
   async function copyBibTeX() {
+    let ok: boolean;
     try {
+      // navigator.clipboard is undefined over plain http on a non-localhost
+      // address (not a secure context) — that TypeError lands in the catch too.
       await navigator.clipboard.writeText(bibtex);
+      ok = true;
+    } catch {
+      ok = copyViaTextarea(bibtex);
+    }
+    setCopyFailed(!ok);
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard API can be blocked (permissions/non-secure context) — the
-      // BibTeX is still shown on screen to copy by hand.
+      return;
+    }
+    // Both failed: pre-select the BibTeX so one Ctrl/Cmd+C copies it by hand.
+    const box = bibtexRef.current;
+    const selection = window.getSelection();
+    if (box && selection) {
+      const range = document.createRange();
+      range.selectNodeContents(box);
+      selection.removeAllRanges();
+      selection.addRange(range);
     }
   }
 
@@ -146,7 +183,17 @@ export default function PaperPage() {
     );
   }
 
-  if (isError || !paper) {
+  // Unknown ids come back as a successful empty response — only that is
+  // "not found"; a failed request may well be for a paper that exists.
+  if (!paper) {
+    if (isError) {
+      return (
+        <main className="paperPage">
+          <BackLink label="Back" />
+          <ErrorState message="Couldn't load this paper." onRetry={refetch} retrying={isFetching} />
+        </main>
+      );
+    }
     return (
       <main className="paperPage">
         <div className="paperPageStatus">
@@ -430,7 +477,7 @@ export default function PaperPage() {
               </button>
               {showCite && (
                 <>
-                  <pre className="paperBibtexBox">{bibtex}</pre>
+                  <pre ref={bibtexRef} className="paperBibtexBox">{bibtex}</pre>
                   <div style={{ display: "flex", gap: 8 }}>
                     <button type="button" className="uiBtn uiBtnSecondary" onClick={copyBibTeX}>
                       <span>{copied ? "Copied!" : "Copy"}</span>
@@ -439,6 +486,11 @@ export default function PaperPage() {
                       <span>Download .bib</span>
                     </button>
                   </div>
+                  {copyFailed && (
+                    <p className="paperCopyHint" role="status">
+                      Couldn't copy automatically — the BibTeX above is selected, press Ctrl+C (⌘C) to copy it.
+                    </p>
+                  )}
                 </>
               )}
             </div>

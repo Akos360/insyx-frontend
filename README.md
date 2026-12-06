@@ -26,7 +26,7 @@ React SPA for Insyx — a Science-of-Science Explorer. Allows browsing, searchin
 
 Login, registration, "forgot password", and Google sign-in all live on `/` (and `/forgot-password`, `/reset-password`). Sessions are httpOnly cookies set by the backend — the frontend never touches the token directly; `AuthContext`/`useAuth` (`src/auth/`) hydrate the current user by calling `/auth/me` on load. `RequireAuth` (`src/components/auth/`) gates routes that need a logged-in user — `/settings` and `/account`; every bibliometric browsing page stays public.
 
-Google sign-in needs a real `VITE_GOOGLE_CLIENT_ID` (see below) to actually work — the button renders either way, but authentication will fail against a placeholder ID.
+Google sign-in needs a real `VITE_GOOGLE_CLIENT_ID` (see below) and a secure origin (https, or `localhost`/`127.0.0.1`) — otherwise the button and its "or continue with" divider are hidden. The button posts Google's ID token to the backend's `POST /v1/auth/google`.
 
 Profile editing (name/email/affiliation/password) lives on `/account`, not `/settings` — `/settings` is appearance-only (theme). Both are reachable from the avatar menu in the top bar.
 
@@ -48,7 +48,9 @@ cp .env.example .env
 |---|---|
 | `VITE_API_BASE_URL` | Backend base URL for the Vite dev server (`http://127.0.0.1:3000/v1`); the Docker build overrides it with `/v1` |
 | `VITE_MAPTILER_KEY` | MapTiler API key — free at [maptiler.com](https://maptiler.com) |
-| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Client ID for Sign in with Google (Identity Services ID-token flow, no client secret) — see `.env.example` for how to create one |
+| `VITE_GOOGLE_CLIENT_ID` | Google OAuth Client ID for Sign in with Google (Identity Services ID-token flow, no client secret) — see `.env.example` for how to create one. Empty or a placeholder (`your-client-id…`, `not-configured…`) hides the Google button |
+
+All three are baked into the bundle at build time. For the Docker image, `docker-compose.yml` passes `VITE_MAPTILER_KEY` and `VITE_GOOGLE_CLIENT_ID` as build args read from this folder's `.env` (compose variable substitution), so rebuild the image after changing them. With a plain `docker build`, pass them yourself: `--build-arg VITE_MAPTILER_KEY=... --build-arg VITE_GOOGLE_CLIENT_ID=...`.
 
 ## Routes
 

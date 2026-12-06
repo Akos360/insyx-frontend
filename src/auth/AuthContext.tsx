@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type PropsWithChildren } fro
 import * as authApi from "../api/auth";
 import type { AuthUser, Credentials } from "../api/auth";
 import { AuthContext } from "./auth-context";
+import { SESSION_EXPIRED_EVENT } from "./afterLoginPath";
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -15,6 +16,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    const onExpired = () => setUser(null);
+    window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
   const login = useCallback(async (credentials: Credentials) => {

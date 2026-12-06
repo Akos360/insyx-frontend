@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { describe, it, expect, vi } from "vitest";
 import RequireAuth from "./RequireAuth";
 import { useAuth } from "../../auth/useAuth";
@@ -21,11 +21,16 @@ function mockAuthValue(overrides: Partial<AuthContextValue>): AuthContextValue {
   };
 }
 
+function HomeProbe() {
+  const from = (useLocation().state as { from?: string } | null)?.from;
+  return <div>home page{from ? ` from ${from}` : ""}</div>;
+}
+
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/" element={<div>home page</div>} />
+        <Route path="/" element={<HomeProbe />} />
         <Route element={<RequireAuth />}>
           <Route path="/settings" element={<div>settings page</div>} />
         </Route>
@@ -45,8 +50,8 @@ describe("RequireAuth", () => {
   it("redirects to / when not logged in", () => {
     vi.mocked(useAuth).mockReturnValue(mockAuthValue({}));
 
-    renderAt("/settings");
-    expect(screen.getByText("home page")).toBeInTheDocument();
+    renderAt("/settings?tab=x");
+    expect(screen.getByText("home page from /settings?tab=x")).toBeInTheDocument();
   });
 
   it("renders the protected route when logged in", () => {
