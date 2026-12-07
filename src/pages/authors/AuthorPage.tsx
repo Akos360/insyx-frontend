@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
+import AddToResearchButton from '../../components/research/AddToResearchButton';
 import ErrorState from '../../components/common/ErrorState';
 import { WorkRowSkeleton, ChartSkeleton } from '../../components/common/Skeletons';
 import { getAuthor, countryFlag } from '../../api/works';
@@ -168,6 +169,7 @@ export default function AuthorPage() {
             )}
           </div>
         </div>
+        <AddToResearchButton kind="author" refId={authorId} label={displayName} />
         {profile.orcid && (
           <a
             className="authorOrcid"

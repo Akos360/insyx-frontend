@@ -19,6 +19,8 @@ const LIST_QUERY_ROOTS = ["works", "authors", "institutions"];
 export function shouldPersistQuery(query: Query): boolean {
   const [root, kind] = query.queryKey;
   if (kind === "search" && LIST_QUERY_ROOTS.includes(root as string)) return false;
+  // A user's research (notes, saved items) is private and edited often: keep it out of IndexedDB.
+  if (root === "research") return false;
   return defaultShouldDehydrateQuery(query);
 }
 

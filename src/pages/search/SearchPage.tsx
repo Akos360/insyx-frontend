@@ -7,6 +7,7 @@ import {
   LuDownload,
   LuX,
   LuFileX,
+  LuFolderPlus,
 } from "react-icons/lu";
 import { searchWorks, getWorkFields, getWorkDomains, buildExportCsvUrl, type WorksQuery } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
@@ -18,6 +19,7 @@ import Highlight from "../../components/common/Highlight";
 import SortableTh from "../../components/common/SortableTh";
 import Pagination from "../../components/common/Pagination";
 import ErrorState from "../../components/common/ErrorState";
+import { createResearch } from "../../api/research";
 import "./search-page.css";
 
 type SortKey = "title" | "authors" | "publicationYear" | "field" | "citedByCount";
@@ -215,6 +217,30 @@ export default function SearchPage() {
     ...encodeSorts(sorts),
   });
 
+  const [savingResearch, setSavingResearch] = useState(false);
+  // The search's filters become the research's live pool definition.
+  async function saveAsResearch() {
+    setSavingResearch(true);
+    try {
+      const from = toFiniteNumber(yearFrom);
+      const to = toFiniteNumber(yearTo);
+      const r = await createResearch({
+        name: debouncedQuery.trim() ? `Search: ${debouncedQuery.trim()}` : "New research",
+        filters: {
+          search: debouncedQuery.trim() || undefined,
+          domain: domainFilter || undefined,
+          field: fieldFilter || undefined,
+          yearFrom: from,
+          yearTo: to,
+          is_oa: oaOnly ? true : undefined,
+        },
+      });
+      navigate(`/research/${r.id}?tab=papers`);
+    } finally {
+      setSavingResearch(false);
+    }
+  }
+
   return (
     <main className="searchPage">
       <div className="uiCard searchToolbarCard">
@@ -286,6 +312,17 @@ export default function SearchPage() {
           >
             <LuSlidersHorizontal aria-hidden="true" />
             <span>More filters{moreFiltersActiveCount > 0 ? ` (${moreFiltersActiveCount})` : ""}</span>
+          </button>
+
+          <button
+            type="button"
+            className="uiBtn uiBtnSecondary"
+            onClick={saveAsResearch}
+            disabled={savingResearch}
+            title="Create a research whose paper pool is this search; it stays live as data is added"
+          >
+            <LuFolderPlus aria-hidden="true" />
+            <span>Save as research</span>
           </button>
         </div>
 

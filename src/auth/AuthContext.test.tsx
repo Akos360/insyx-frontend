@@ -72,9 +72,9 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("logged-in@example.com"));
   });
 
-  it("register() sets the user from the response", async () => {
+  it("register() does not sign in until the email is verified", async () => {
     vi.mocked(authApi.me).mockRejectedValue(new Error("401"));
-    vi.mocked(authApi.register).mockResolvedValue({ id: "3", email: "new@example.com", name: null, affiliation: null });
+    vi.mocked(authApi.register).mockResolvedValue({ verificationRequired: true, email: "new@example.com" });
     const user = userEvent.setup();
 
     render(
@@ -85,7 +85,8 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
 
     await user.click(screen.getByText("register"));
-    await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("new@example.com"));
+    await waitFor(() => expect(authApi.register).toHaveBeenCalled());
+    expect(screen.getByTestId("user")).toHaveTextContent("none");
   });
 
   it("logout() clears the user", async () => {

@@ -23,7 +23,12 @@ function splitAuthors(rawAuthors: string | null): string[] {
 // A short, stable citation key: first author's last name + year — not
 // guaranteed globally unique, but that's true of most auto-generated BibTeX
 // keys; the user can always rename it before using it in their own .bib file.
-function bibtexKey(paper: WorkDetail): string {
+/** Only the fields an entry uses, so the research export can pass its lighter rows. */
+export type BibTeXSource = Pick<WorkDetail, "title" | "authors" | "source_name" | "doi" | "oa_url"> & {
+  publication_year: number | null;
+};
+
+function bibtexKey(paper: BibTeXSource): string {
   const firstAuthor = splitAuthors(paper.authors)[0];
   const lastName = firstAuthor?.split(/\s+/).pop();
   const slug = (lastName ?? "anon").replace(/[^a-zA-Z0-9]/g, "");
@@ -38,7 +43,7 @@ function escapeBibTex(value: string): string {
 }
 
 /** Builds a BibTeX @article entry from a paper's detail, for the paper page's "Cite" action. */
-export function buildBibTeX(paper: WorkDetail): string {
+export function buildBibTeX(paper: BibTeXSource): string {
   const authors = splitAuthors(paper.authors).map(toBibTexName).join(" and ");
   const fields: Array<[string, string | undefined]> = [
     ["title", paper.title || undefined],
@@ -54,4 +59,21 @@ export function buildBibTeX(paper: WorkDetail): string {
     .filter((entry): entry is [string, string] => Boolean(entry[1]))
     .map(([key, value]) => `  ${key} = {${escapeBibTex(value)}}`);
   return `@article{${bibtexKey(paper)},\n${lines.join(",\n")}\n}`;
+}
+
+/**
+ * Many entries in one .bib file. Auto keys (last name + year) can collide;
+ * repeats get a, b, c... so every key stays unique and LaTeX can cite each one.
+ */
+export function buildBibTeXFile(papers: BibTeXSource[]): string {
+  const seen = new Map<string, number>();
+  return papers
+    .map((p) => {
+      const entry = buildBibTeX(p);
+      const key = entry.slice(entry.indexOf("{") + 1, entry.indexOf(","));
+      const n = seen.get(key) ?? 0;
+      seen.set(key, n + 1);
+      return n === 0 ? entry : entry.replace(`{${key},`, `{${key}${String.fromCharCode(96 + n)},`);
+    })
+    .join("\n\n") + "\n";
 }

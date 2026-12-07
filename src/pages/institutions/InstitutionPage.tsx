@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
+import AddToResearchButton from '../../components/research/AddToResearchButton';
 import ErrorState from '../../components/common/ErrorState';
 import { AuthorRowSkeleton, WorkRowSkeleton } from '../../components/common/Skeletons';
 import {
@@ -156,6 +157,7 @@ export default function InstitutionPage() {
             )}
           </div>
         </div>
+        <AddToResearchButton kind="institution" refId={institutionId} label={institution.name} />
         {institution.homepageUrl && (
           <a
             className="authorOrcid"

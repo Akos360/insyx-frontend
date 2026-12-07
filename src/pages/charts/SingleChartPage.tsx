@@ -10,23 +10,22 @@ import BackLink from '../../components/common/BackLink';
 import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionContent from '../../components/common/ChartSelectionContent';
 import SidebarToggle from '../../components/common/SidebarToggle';
-import { getStatsByYear, getWorkFields, type ChartFilters } from '../../api/works';
+import { getStatsByYear, getWorkFields } from '../../api/works';
 import { CHART_LIST } from '../../charts/chartList';
 import { CHART_SERIES, SERIES_FETCH, type StatsSeries } from '../../charts/useWorksStats';
 import {
   buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
-  encodePeriodsParam, type ChartStatsData, type PeriodRange,
+  encodePeriodsParam, decodePeriodsParam, chartCoverage, type ChartStatsData, type PeriodRange,
 } from '../../charts/buildChartOption';
 import { interpretChartClick, type ChartSelection, type EChartsClickParams } from '../../charts/chartSelection';
 import { useTheme } from '../../theme/useTheme';
+import { useChartFilters, withFilters } from '../../charts/useChartFilters';
 import './single-chart-page.css';
 
 const MAX_PERIODS = 12;
-// Typing "2015" shouldn't fire a request for 2, 20 and 201 on the way.
-const YEAR_DEBOUNCE_MS = 400;
 
 const EMPTY_STATS: ChartStatsData = {
-  byYear: [], byField: [], byType: [], scatter: [], oaByYear: [], typePeriod: [], apc: [],
+  byYear: [], byField: [], byType: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
 };
 
 function isValidPeriod(p: PeriodRange): boolean {
@@ -34,6 +33,7 @@ function isValidPeriod(p: PeriodRange): boolean {
 }
 
 const SEL_PARAM = 'sel';
+const PERIODS_PARAM = 'periods';
 
 function readSelection(params: URLSearchParams): ChartSelection | null {
   const raw = params.get(SEL_PARAM);
@@ -73,13 +73,17 @@ export default function SingleChartPage() {
     }
   }
 
-  const [yearFrom, setYearFrom] = useState<number | ''>('');
-  const [yearTo,   setYearTo]   = useState<number | ''>('');
-  const [field,    setField]    = useState('');
-  const [oaFilter, setOaFilter] = useState<'all' | 'open' | 'closed'>('all');
+  // Year range, field and open access live in the URL (shared with the chart grid), so a filtered view can be reloaded or shared.
+  const {
+    yearFrom, yearTo, field, oa: oaFilter, filters,
+    setYearFrom, setYearTo, setField, setOa: setOaFilter, reset: resetFilters, applySelection,
+  } = useChartFilters();
 
   // Only meaningful for 'type-period' — editable there, ignored elsewhere.
-  const [periods, setPeriods] = useState<PeriodRange[]>(DEFAULT_PERIODS);
+  // Seeded from ?periods= so a custom split survives reload / sharing; written back below once valid.
+  const [periods, setPeriods] = useState<PeriodRange[]>(
+    () => decodePeriodsParam(searchParams.get(PERIODS_PARAM)) ?? DEFAULT_PERIODS,
+  );
   const [is3dView, setIs3dView] = useState(true);
 
   // Invalid entries (cleared input, from > to, etc.) fall back to the
@@ -93,20 +97,18 @@ export default function SingleChartPage() {
     [validPeriods],
   );
 
-  const { data: fields = [] } = useQuery({ queryKey: ['work-fields'], queryFn: getWorkFields });
-
-  const [debouncedYears, setDebouncedYears] = useState({ yearFrom, yearTo });
+  // Defaults stay out of the URL; only a custom (valid) split is written.
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedYears({ yearFrom, yearTo }), YEAR_DEBOUNCE_MS);
-    return () => clearTimeout(t);
-  }, [yearFrom, yearTo]);
+    const value = periodsParam && periodsParam !== encodePeriodsParam(DEFAULT_PERIODS) ? periodsParam : null;
+    setSearchParams((prev) => {
+      if (prev.get(PERIODS_PARAM) === value) return prev;
+      const next = new URLSearchParams(prev);
+      if (value) next.set(PERIODS_PARAM, value); else next.delete(PERIODS_PARAM);
+      return next;
+    }, { replace: true });
+  }, [periodsParam, setSearchParams]);
 
-  const filters: ChartFilters = useMemo(() => ({
-    yearFrom: debouncedYears.yearFrom === '' ? undefined : debouncedYears.yearFrom,
-    yearTo: debouncedYears.yearTo === '' ? undefined : debouncedYears.yearTo,
-    field: field || undefined,
-    is_oa: oaFilter === 'all' ? undefined : oaFilter === 'open',
-  }), [debouncedYears, field, oaFilter]);
+  const { data: fields = [] } = useQuery({ queryKey: ['work-fields'], queryFn: getWorkFields });
 
   const filterKey = JSON.stringify(filters);
 
@@ -141,14 +143,13 @@ export default function SingleChartPage() {
     [byYear, series, chartQuery.data],
   );
 
-  // by-year covers the whole corpus and is cheapest to sum for a total count.
-  const totalCount = useMemo(() => byYear.reduce((s, r) => s + r.paper_count, 0), [byYear]);
+  const coverage = useMemo(() => chartCoverage(chartId, data), [chartId, data]);
 
   // Only charts with a continuous year axis benefit from zoom/LOD — not
   // open-access (a pie, no axis) or the categorical bar/stacked-bar charts
   // (papers-by-field, papers-by-type, type-period, apc-by-publisher) where
   // "zooming" a handful of category bars isn't meaningful.
-  const isZoomable = chartId === 'papers-by-year' || chartId === 'citations-by-year' || chartId === 'year-vs-citations';
+  const isZoomable = ['papers-by-year', 'citations-by-year', 'year-vs-citations', 'citations-per-paper-by-year', 'oa-share-by-year'].includes(chartId);
 
   const isTypePeriod = chartId === 'type-period';
 
@@ -223,13 +224,13 @@ export default function SingleChartPage() {
 
   // Prev/next keeps this same component mounted (only :chartId changes), so
   // a stale selection from the chart just left would otherwise linger.
-  const prevChart = () => { setSelection(null); navigate(`/graph/${CHART_LIST[(idx - 1 + CHART_LIST.length) % CHART_LIST.length].id}`); };
-  const nextChart = () => { setSelection(null); navigate(`/graph/${CHART_LIST[(idx + 1) % CHART_LIST.length].id}`); };
+  const prevChart = () => { setSelection(null); navigate(withFilters(`/graph/${CHART_LIST[(idx - 1 + CHART_LIST.length) % CHART_LIST.length].id}`, searchParams)); };
+  const nextChart = () => { setSelection(null); navigate(withFilters(`/graph/${CHART_LIST[(idx + 1) % CHART_LIST.length].id}`, searchParams)); };
 
   return (
     <div className="scPage">
       <div className="scTopBar">
-        <BackLink to="/graph" label="All Charts" />
+        <BackLink to={withFilters('/graph', searchParams)} label="All Charts" />
 
         <div className="scChartNav">
           <button className="scNavBtn" onClick={prevChart}>‹</button>
@@ -237,7 +238,7 @@ export default function SingleChartPage() {
           <button className="scNavBtn" onClick={nextChart}>›</button>
         </div>
 
-        <Link to="/graph" className="scGridBtn" title="Grid view">
+        <Link to={withFilters('/graph', searchParams)} className="scGridBtn" title="Grid view">
           <BsGrid size={14} />
         </Link>
       </div>
@@ -271,7 +272,7 @@ export default function SingleChartPage() {
               </button>
             </div>
           )}
-          <div className="scCount">{totalCount.toLocaleString()} papers</div>
+          <div className="scCount">{coverage}</div>
         </div>
 
         <div className="scFiltersToggleWrap">
@@ -289,7 +290,7 @@ export default function SingleChartPage() {
         >
           <button
             className="scResetBtn"
-            onClick={() => { setYearFrom(''); setYearTo(''); setField(''); setOaFilter('all'); }}
+            onClick={resetFilters}
           >
             Reset all filters
           </button>
@@ -415,7 +416,11 @@ export default function SingleChartPage() {
                   <LuX size={11} />
                 </button>
               </div>
-              <ChartSelectionContent selection={selection} onOpenFullView={openSelectionFullView} />
+              <ChartSelectionContent
+                selection={selection}
+                onOpenFullView={openSelectionFullView}
+                onFilterCharts={(sp) => { setSelection(null); applySelection(sp); }}
+              />
             </div>
           )}
         </aside>

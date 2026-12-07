@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { LuExternalLink } from "react-icons/lu";
+import { LuExternalLink, LuFilter } from "react-icons/lu";
 import { getWork } from "../../api/works";
 import type { ChartSelection } from "../../charts/chartSelection";
 import "./ChartSelectionContent.css";
@@ -7,11 +7,13 @@ import "./ChartSelectionContent.css";
 type Props = {
   selection: ChartSelection;
   onOpenFullView: () => void;
+  /** Applies a category selection as the shared chart filters; omitted = no button. */
+  onFilterCharts?: (searchParams: Record<string, string>) => void;
 };
 
 /** The title/meta/button content shared by the floating toast (GraphPage grid)
  * and the inline sidebar panel (SingleChartPage) — only the shell differs. */
-export default function ChartSelectionContent({ selection, onOpenFullView }: Props) {
+export default function ChartSelectionContent({ selection, onOpenFullView, onFilterCharts }: Props) {
   const workId = selection.kind === "work" ? selection.workId : undefined;
   const { data: work } = useQuery({
     queryKey: ["works", "detail", workId],
@@ -44,6 +46,12 @@ export default function ChartSelectionContent({ selection, onOpenFullView }: Pro
         <LuExternalLink size={13} />
         <span>Open in Full View</span>
       </button>
+      {selection.kind === "category" && onFilterCharts && (
+        <button className="chartSelAction" onClick={() => onFilterCharts(selection.searchParams)}>
+          <LuFilter size={13} />
+          <span>Filter all charts</span>
+        </button>
+      )}
     </>
   );
 }

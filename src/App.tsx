@@ -13,6 +13,7 @@ import ErrorBoundary from "./components/common/ErrorBoundary";
 const HomePage = lazy(() => import("./pages/home/HomePage"));
 const ForgotPasswordPage = lazy(() => import("./pages/home/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/home/ResetPasswordPage"));
+const VerifyEmailPage = lazy(() => import("./pages/home/VerifyEmailPage"));
 const ExplorePage = lazy(() => import("./pages/explore/ExplorePage"));
 const SearchPage = lazy(() => import("./pages/search/SearchPage"));
 const ExploreNetPage = lazy(() => import("./pages/network/ExploreNetPage"));
@@ -24,6 +25,8 @@ const AuthorPage = lazy(() => import("./pages/authors/AuthorPage"));
 const InstitutionsPage = lazy(() => import("./pages/institutions/InstitutionsPage"));
 const InstitutionPage = lazy(() => import("./pages/institutions/InstitutionPage"));
 const GlobePage = lazy(() => import("./pages/globe/GlobePage"));
+const ResearchListPage = lazy(() => import("./pages/research/ResearchListPage"));
+const ResearchPage = lazy(() => import("./pages/research/ResearchPage"));
 const SettingsPage = lazy(() => import("./pages/settings/SettingsPage"));
 const AccountPage = lazy(() => import("./pages/account/AccountPage"));
 const NotFoundPage = lazy(() => import("./pages/not-found/NotFoundPage"));
@@ -39,6 +42,7 @@ export default function App() {
                 <Route path="/" element={<HomePage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
+                <Route path="/verify-email" element={<VerifyEmailPage />} />
                 <Route element={<RequireAuth />}>
                 <Route element={<AppShell />}>
                   <Route path="/explore" element={<ExplorePage />} />
@@ -54,6 +58,8 @@ export default function App() {
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/account" element={<AccountPage />} />
                   <Route path="/globe" element={<GlobePage />} />
+                  <Route path="/research" element={<ResearchListPage />} />
+                  <Route path="/research/:researchId" element={<ResearchPage />} />
                 </Route>
                 </Route>
                 <Route path="*" element={<NotFoundPage />} />

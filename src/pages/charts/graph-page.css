@@ -51,6 +51,39 @@
   flex-shrink: 0;
 }
 
+/* Filters that apply to every chart in the grid (kept in the URL). */
+.graphFilters {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.graphYearInput {
+  width: 104px;
+  height: 40px;
+}
+
+.graphYearSep {
+  color: var(--app-text-muted);
+}
+
+.graphResetBtn {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.graphResetBtn:hover {
+  background: var(--panel);
+}
+
 .graphEmptyState {
   grid-column: 1 / -1;
   padding: 56px 24px;

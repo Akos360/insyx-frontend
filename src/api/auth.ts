@@ -22,8 +22,24 @@ export type Credentials = {
   website?: string;
 };
 
-export async function register(credentials: Credentials): Promise<AuthUser> {
-  const { data } = await api.post<AuthUser>("/auth/register", credentials);
+export type RegisterResult = { verificationRequired: true; email: string };
+
+/** Creates the account; the backend emails a verification link and starts no session yet. */
+export async function register(credentials: Credentials): Promise<RegisterResult> {
+  const { data } = await api.post<RegisterResult>("/auth/register", credentials);
+  return data;
+}
+
+/** Error code the backend returns (403) when a password login hits an unverified email. */
+export const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
+export async function verifyEmail(token: string): Promise<AuthUser> {
+  const { data } = await api.post<AuthUser>("/auth/verify-email", { token });
+  return data;
+}
+
+export async function resendVerification(email: string): Promise<{ message: string }> {
+  const { data } = await api.post<{ message: string }>("/auth/resend-verification", { email });
   return data;
 }
 

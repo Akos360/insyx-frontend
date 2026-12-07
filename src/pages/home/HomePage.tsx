@@ -5,6 +5,7 @@ import ThemeToggle from "../../components/layout/ThemeToggle";
 import GoogleSignInButton, { isGoogleSignInAvailable } from "../../components/auth/GoogleSignInButton";
 import { useAuth } from "../../auth/useAuth";
 import { useAfterLoginPath } from "../../auth/afterLoginPath";
+import { EMAIL_NOT_VERIFIED, resendVerification } from "../../api/auth";
 import "./home.css";
 
 const HeroGradient = lazy(() => import("./HeroGradient"));
@@ -22,10 +23,24 @@ export default function HomePage() {
   const [website, setWebsite] = useState(""); // honeypot — real users never fill this
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Success/info text (e.g. "check your inbox"), shown where errors go.
+  const [notice, setNotice] = useState<string | null>(null);
+  // Set when login is refused for an unverified email: offers a new link.
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+
+  async function handleResend() {
+    if (!unverifiedEmail) return;
+    setError(null);
+    await resendVerification(unverifiedEmail).catch(() => undefined);
+    setUnverifiedEmail(null);
+    setNotice(`A new confirmation link was sent to ${unverifiedEmail}.`);
+  }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
+    setNotice(null);
+    setUnverifiedEmail(null);
 
     if (isRegister && password !== confirmPassword) {
       setError("Passwords don't match.");
@@ -35,13 +50,20 @@ export default function HomePage() {
     setSubmitting(true);
     try {
       const credentials = { email, password, website };
-      if (isRegister) await register(credentials);
-      else await login(credentials);
+      if (isRegister) {
+        const result = await register(credentials);
+        setMode("login");
+        setPassword("");
+        setConfirmPassword("");
+        setNotice(`Almost done: open the link we sent to ${result.email} to activate your account.`);
+        return;
+      }
+      await login(credentials);
       navigate(afterLogin, { replace: true });
     } catch (err) {
-      const message =
-        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ??
-        "Something went wrong. Please try again.";
+      const data = (err as { response?: { data?: { message?: string | string[]; code?: string } } })?.response?.data;
+      if (data?.code === EMAIL_NOT_VERIFIED) setUnverifiedEmail(email);
+      const message = data?.message ?? "Something went wrong. Please try again.";
       setError(Array.isArray(message) ? message.join(" ") : message);
     } finally {
       setSubmitting(false);
@@ -152,6 +174,12 @@ export default function HomePage() {
             </label>
 
             {error ? <p className="homeError" role="alert">{error}</p> : null}
+            {unverifiedEmail ? (
+              <button type="button" className="homeSwitchButton" onClick={handleResend}>
+                Send a new confirmation link
+              </button>
+            ) : null}
+            {notice ? <p className="homeNotice" role="status">{notice}</p> : null}
 
             <button type="submit" className="homeCta" disabled={submitting}>
               {submitting ? "Please wait…" : isRegister ? "Register" : "Login"}
@@ -175,6 +203,8 @@ export default function HomePage() {
               onClick={() => {
                 setMode(isRegister ? "login" : "register");
                 setError(null);
+                setNotice(null);
+                setUnverifiedEmail(null);
               }}
             >
               {isRegister ? "Login" : "Register"}

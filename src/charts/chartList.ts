@@ -15,6 +15,10 @@ export const CHART_LIST: ChartMeta[] = [
   { id: 'year-vs-citations',  title: 'Year vs. Citations' },
   { id: 'open-access',        title: 'Open Access' },
   { id: 'apc-by-publisher',   title: 'Average APC by Publisher' },
+  { id: 'citations-by-apc',   title: 'Citations by APC Price' },
+  { id: 'citations-per-paper-by-year', title: 'Citations per Paper by Year' },
+  { id: 'citations-per-paper-by-type', title: 'Citations per Paper by Type' },
+  { id: 'oa-share-by-year',   title: 'Open Access Share by Year' },
   // Field currently has only one value in this corpus — grouped by
   // publication type instead, which actually varies. Swap back to field
   // once the corpus covers more than one field (see WorksService.typePeriodStats).

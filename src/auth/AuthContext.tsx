@@ -29,9 +29,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(loggedInUser);
   }, []);
 
-  const register = useCallback(async (credentials: Credentials) => {
-    const registeredUser = await authApi.register(credentials);
-    setUser(registeredUser);
+  // No session yet: the account is usable once its email link is opened (verifyEmail below).
+  const register = useCallback((credentials: Credentials) => authApi.register(credentials), []);
+
+  const verifyEmail = useCallback(async (token: string) => {
+    const verifiedUser = await authApi.verifyEmail(token);
+    setUser(verifiedUser);
   }, []);
 
   const logout = useCallback(async () => {
@@ -55,8 +58,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, loginWithGoogle, resetPassword, updateProfile }),
-    [user, loading, login, register, logout, loginWithGoogle, resetPassword, updateProfile],
+    () => ({ user, loading, login, register, verifyEmail, logout, loginWithGoogle, resetPassword, updateProfile }),
+    [user, loading, login, register, verifyEmail, logout, loginWithGoogle, resetPassword, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

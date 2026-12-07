@@ -8,6 +8,7 @@ import {
   LuShare2,
   LuChartBar,
   LuGlobe,
+  LuFolderOpen,
   LuPanelLeftClose,
   LuPanelLeftOpen,
 } from "react-icons/lu";
@@ -20,6 +21,7 @@ const exploreItems = [
   { to: "/explore-net", label: "Explore Net", icon: LuShare2 },
   { to: "/graph", label: "Graph", icon: LuChartBar },
   { to: "/globe", label: "Globe", icon: LuGlobe },
+  { to: "/research", label: "Research", icon: LuFolderOpen },
 ];
 
 const COLLAPSE_KEY = "sidebar-collapsed";

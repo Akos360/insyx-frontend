@@ -107,6 +107,12 @@
   max-height: calc(100% - 40px);
 }
 
+.homePanelCardFixedVerify {
+  /* VerifyEmailPage: error state (tallest — title + message + two links). */
+  height: 300px;
+  max-height: calc(100% - 40px);
+}
+
 .homePanelCardFixedReset {
   /* ResetPasswordPage: form + inline error state (tallest — 2 password
      fields+button+error message+"request new link") measures ~459px
@@ -249,6 +255,11 @@
 
 .homeError {
   color: #e05c5c;
+  font-size: 0.85rem;
+}
+
+.homeNotice {
+  color: #3fa877;
   font-size: 0.85rem;
 }
 

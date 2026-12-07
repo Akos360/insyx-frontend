@@ -59,6 +59,7 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 | `/` | `HomePage` | Login / register, animated 3D backdrop |
 | `/forgot-password` | `ForgotPasswordPage` | Request a password-reset link |
 | `/reset-password` | `ResetPasswordPage` | Set a new password from a reset link (`?token=`) |
+| `/verify-email` | `VerifyEmailPage` | Confirm the email from the registration link (`?token=`), then sign in |
 | `/explore` | `ExplorePage` | Overview cards for all modules |
 | `/search` | `SearchPage` | Paper search: query/field/sort toolbar, domain/year/OA filters, CSV export, sortable table |
 | `/paper/:id` | `PaperPage` | Single paper detail (type/domain/field tags, stats, topics, sortable authors, institutions) |
@@ -69,6 +70,8 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 | `/graph` | `GraphPage` | Chart gallery overview |
 | `/graph/:chartId` | `SingleChartPage` | Full-screen individual chart |
 | `/globe` | `GlobePage` | Zoomable vector globe — see note below |
+| `/research` | `ResearchListPage` | My research workspaces; create one (name + optional pool filters) |
+| `/research/:researchId` | `ResearchPage` | One research: charts, papers (pool filters), saved authors/institutions with notes, map, notes (`?tab=`) |
 | `/explore-net` | `ExploreNetPage` | Citation network graph |
 | `/settings` | `SettingsPage` | Appearance/theme only (requires login) |
 | `/account` | `AccountPage` | Personal details, password, sessions (requires login) |

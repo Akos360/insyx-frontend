@@ -8,11 +8,12 @@ import "./ChartSelectionToast.css";
 type Props = {
   selection: ChartSelection | null;
   onClose: () => void;
+  onFilterCharts?: (searchParams: Record<string, string>) => void;
 };
 
 /** Floating bottom-right toast — used on the GraphPage grid, where a
  * selection isn't anchored to any one fixed panel. */
-export default function ChartSelectionToast({ selection, onClose }: Props) {
+export default function ChartSelectionToast({ selection, onClose, onFilterCharts }: Props) {
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
@@ -44,7 +45,7 @@ export default function ChartSelectionToast({ selection, onClose }: Props) {
       <button className="chartSelToastClose" onClick={onClose} aria-label="Close">
         <LuX size={13} />
       </button>
-      <ChartSelectionContent selection={selection} onOpenFullView={openFullView} />
+      <ChartSelectionContent selection={selection} onOpenFullView={openFullView} onFilterCharts={onFilterCharts} />
     </div>
   );
 }

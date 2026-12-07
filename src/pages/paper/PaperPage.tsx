@@ -16,6 +16,7 @@ import {
   LuUsers,
 } from "react-icons/lu";
 import BackLink from "../../components/common/BackLink";
+import AddToResearchButton from "../../components/research/AddToResearchButton";
 import ErrorState from "../../components/common/ErrorState";
 import { countryFlag, getWork, getWorkCoAuthors, getWorkTopics } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
@@ -230,6 +231,9 @@ export default function PaperPage() {
         </div>
 
         <h1 className="paperTitle">{paper.title}</h1>
+        <div className="paperResearchAction">
+          <AddToResearchButton kind="work" refId={paper.id} label={paper.title} />
+        </div>
 
         <div className="paperByline">
           <span>{formatDate(paper.publication_date, paper.publication_year)}</span>

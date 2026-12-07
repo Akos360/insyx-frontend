@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   getStatsByYear, getStatsByField, getStatsByType, getStatsScatter, getStatsOaByYear,
-  getStatsTypePeriod, getStatsApc, type ChartFilters,
+  getStatsTypePeriod, getStatsApc, getStatsApcCitations, type ChartFilters,
 } from '../api/works';
+import { getResearchStats } from '../api/research';
 import type { ChartStatsData } from './buildChartOption';
 
 export type StatsSeries = keyof ChartStatsData;
@@ -17,7 +18,11 @@ export const CHART_SERIES: Record<string, StatsSeries> = {
   'year-vs-citations': 'scatter',
   'open-access':       'oaByYear',
   'apc-by-publisher':  'apc',
+  'citations-by-apc':  'apcCitations',
   'type-period':       'typePeriod',
+  'citations-per-paper-by-year': 'byYear',
+  'citations-per-paper-by-type': 'byType',
+  'oa-share-by-year':  'oaByYear',
 };
 
 /** Query-key segment + fetcher per series; the key segments are shared with SingleChartPage so the cache is too. */
@@ -29,11 +34,16 @@ export const SERIES_FETCH: { [S in StatsSeries]: { key: string; fetch: (filters:
   oaByYear:   { key: 'oa-ratio',    fetch: getStatsOaByYear },
   typePeriod: { key: 'type-period', fetch: getStatsTypePeriod },
   apc:        { key: 'apc',         fetch: getStatsApc },
+  apcCitations: { key: 'apc-citations', fetch: getStatsApcCitations },
 };
 
 export interface UseWorksStatsOptions {
   /** For previews: avoids refetch on every mount (React Query already dedupes by key regardless). */
   staleTime?: number;
+  /** Applied to every series (the chart grid's filter bar); omitted = whole corpus. */
+  filters?: ChartFilters;
+  /** Compute every series over this research's paper pool instead of the whole corpus. */
+  researchId?: string;
 }
 
 export interface UseWorksStatsResult {
@@ -48,20 +58,34 @@ export interface UseWorksStatsResult {
   queries: Record<StatsSeries, UseQueryResult<unknown>>;
 }
 
-function useSeries<S extends StatsSeries>(series: S, staleTime?: number) {
-  return useQuery({ queryKey: ['stats', SERIES_FETCH[series].key], queryFn: () => SERIES_FETCH[series].fetch({}), staleTime });
+const NO_FILTERS: ChartFilters = {};
+
+// Key shape ['stats', series, JSON filters] matches SingleChartPage's, so the grid and the full view share cached answers.
+function useSeries<S extends StatsSeries>(series: S, filters: ChartFilters, staleTime?: number, researchId?: string) {
+  const { key, fetch } = SERIES_FETCH[series];
+  return useQuery({
+    // A research's series live under their own key, so they never mix with the corpus-wide cache.
+    queryKey: researchId
+      ? ['research', researchId, 'stats', key, JSON.stringify(filters)]
+      : ['stats', key, JSON.stringify(filters)],
+    queryFn: () => (researchId ? getResearchStats<ChartStatsData[S]>(researchId, key, filters) : fetch(filters)),
+    staleTime,
+    // Keep the old chart while a filter change loads, instead of flashing the skeleton.
+    placeholderData: keepPreviousData,
+  });
 }
 
 /** Fetches the pre-aggregated stats series; shared by GraphPage and GraphPreview so React Query dedupes requests between them. */
 export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStatsResult {
-  const { staleTime } = options;
-  const byYear = useSeries('byYear', staleTime);
-  const byField = useSeries('byField', staleTime);
-  const byType = useSeries('byType', staleTime);
-  const scatter = useSeries('scatter', staleTime);
-  const oaByYear = useSeries('oaByYear', staleTime);
-  const typePeriod = useSeries('typePeriod', staleTime);
-  const apc = useSeries('apc', staleTime);
+  const { staleTime, filters = NO_FILTERS, researchId } = options;
+  const byYear = useSeries('byYear', filters, staleTime, researchId);
+  const byField = useSeries('byField', filters, staleTime, researchId);
+  const byType = useSeries('byType', filters, staleTime, researchId);
+  const scatter = useSeries('scatter', filters, staleTime, researchId);
+  const oaByYear = useSeries('oaByYear', filters, staleTime, researchId);
+  const typePeriod = useSeries('typePeriod', filters, staleTime, researchId);
+  const apc = useSeries('apc', filters, staleTime, researchId);
+  const apcCitations = useSeries('apcCitations', filters, staleTime, researchId);
 
   const data: ChartStatsData = useMemo(
     () => ({
@@ -72,9 +96,10 @@ export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStats
       oaByYear: oaByYear.data ?? [],
       typePeriod: typePeriod.data ?? [],
       apc: apc.data ?? [],
+      apcCitations: apcCitations.data ?? [],
     }),
-    [byYear.data, byField.data, byType.data, scatter.data, oaByYear.data, typePeriod.data, apc.data],
+    [byYear.data, byField.data, byType.data, scatter.data, oaByYear.data, typePeriod.data, apc.data, apcCitations.data],
   );
 
-  return { data, queries: { byYear, byField, byType, scatter, oaByYear, typePeriod, apc } };
+  return { data, queries: { byYear, byField, byType, scatter, oaByYear, typePeriod, apc, apcCitations } };
 }

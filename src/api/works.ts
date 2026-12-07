@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { YearStat, FieldStat, TypeStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat } from "../charts/buildChartOption";
+import type { YearStat, FieldStat, TypeStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat } from "../charts/buildChartOption";
 
 export type Work = {
   id: string;
@@ -420,5 +420,10 @@ export async function getStatsTypePeriod(filters: ChartFilters = {}): Promise<Ty
 
 export async function getStatsApc(filters: ChartFilters = {}): Promise<ApcStat[]> {
   const res = await api.get<ApcStat[]>("/works/stats/apc", { params: filters });
+  return res.data;
+}
+
+export async function getStatsApcCitations(filters: ChartFilters = {}): Promise<ApcCitationStat[]> {
+  const res = await api.get<ApcCitationStat[]>("/works/stats/apc-citations", { params: filters });
   return res.data;
 }

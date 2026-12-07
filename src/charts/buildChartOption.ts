@@ -34,6 +34,14 @@ export interface ApcStat {
   oa_pct: number;
 }
 
+export interface ApcCitationStat {
+  band: string;
+  band_index: number;
+  paper_count: number;
+  avg_citations: number;
+  median_citations: number;
+}
+
 export interface ScatterPoint {
   id: string;
   publication_year: number;
@@ -62,6 +70,7 @@ export interface ChartStatsData {
   oaByYear: OaYearStat[];
   typePeriod: TypePeriodStat[];
   apc: ApcStat[];
+  apcCitations: ApcCitationStat[];
 }
 
 function axisBase(ct: ThemeColors) {
@@ -214,11 +223,97 @@ function openAccess(oaByYear: OaYearStat[], ct: ThemeColors): object {
       data: [
         { value: oaCount, name: 'Open Access', itemStyle: { color: ct.colors[0] } },
         { value: closed,  name: 'Closed',       itemStyle: { color: ct.colors[3] } },
-      ],
+      ].filter((d) => d.value > 0), // an empty slice (e.g. under the open-access filter) still got a label, hiding the real one
+
       label:     { color: ct.muted, fontSize: 11 },
       labelLine: { lineStyle: { color: ct.border } },
     }],
     tooltip: { trigger: 'item' },
+  };
+}
+
+// Normalised views: rates instead of raw counts, so years/types of very different
+// size compare fairly. Older papers have had longer to collect citations, so
+// citations per paper falling toward recent years is expected, not a quality signal.
+function yearLine(years: number[], values: number[], yName: string, ct: ThemeColors, color: string, extraYAxis: object = {}): object {
+  const ax = axisBase(ct);
+  const ns = nameStyle(ct);
+  return {
+    backgroundColor: 'transparent',
+    grid: { left: 52, right: 28, top: 40, bottom: 36 },
+    xAxis: { type: 'category', name: 'Year', data: years.map(String), ...ax, ...ns },
+    yAxis: { type: 'value', name: yName, ...ax, ...ns, ...extraYAxis },
+    series: [{
+      type: 'line',
+      data: values,
+      smooth: true,
+      symbol: 'circle',
+      symbolSize: 5,
+      lineStyle: { color, width: 2 },
+      itemStyle: { color },
+    }],
+    tooltip: { trigger: 'axis' },
+  };
+}
+
+function citationsPerPaperByYear(byYear: YearStat[], ct: ThemeColors): object {
+  const sorted = [...byYear].sort((a, b) => a.publication_year - b.publication_year);
+  return yearLine(
+    sorted.map((r) => r.publication_year),
+    sorted.map((r) => Math.round(Number(r.avg_citations) * 10) / 10),
+    'Citations per paper', ct, ct.colors[2],
+  );
+}
+
+function oaShareByYear(oaByYear: OaYearStat[], ct: ThemeColors): object {
+  const sorted = [...oaByYear].sort((a, b) => a.publication_year - b.publication_year);
+  return yearLine(
+    sorted.map((r) => r.publication_year),
+    sorted.map((r) => Number(r.oa_pct)),
+    'Open access (%)', ct, ct.colors[0],
+    { min: 0, max: 100 },
+  );
+}
+
+// Types with very few papers give a noisy average (one highly cited dataset
+// would top the chart), so only types with enough papers are ranked.
+export const MIN_PAPERS_FOR_RATE = 10;
+
+function citationsPerPaperByType(byType: TypeStat[], ct: ThemeColors): object {
+  const rows = byType
+    .filter((t) => Number(t.paper_count) >= MIN_PAPERS_FOR_RATE)
+    .map((t) => ({ label: t.type, value: Math.round(Number(t.avg_citations) * 10) / 10, papers: Number(t.paper_count) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 12);
+  const ax = axisBase(ct);
+  const ns = nameStyle(ct);
+  return {
+    backgroundColor: 'transparent',
+    grid: { left: 52, right: 28, top: 40, bottom: 64 },
+    xAxis: {
+      type: 'category',
+      name: 'Type',
+      data: rows.map((r) => r.label),
+      ...ax,
+      ...ns,
+      axisLabel: { ...ax.axisLabel, rotate: 30, interval: 0 },
+    },
+    yAxis: { type: 'value', name: 'Citations per paper', ...ax, ...ns },
+    series: [{
+      type: 'bar',
+      data: rows.map((r, i) => ({
+        value: r.value,
+        itemStyle: { color: ct.colors[i % ct.colors.length], borderRadius: [3, 3, 0, 0] },
+      })),
+      barMaxWidth: 48,
+    }],
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: any) => {
+        const r = rows[(Array.isArray(params) ? params[0] : params).dataIndex];
+        return `${r.label}<br/>${r.value} citations per paper · ${r.papers.toLocaleString()} papers`;
+      },
+    },
   };
 }
 
@@ -239,6 +334,18 @@ export function formatPeriodLabel(p: PeriodRange): string {
 // "YYYY-YYYY,YYYY-YYYY,..." — the shape ChartFilterDto's `periods` field expects.
 export function encodePeriodsParam(periods: PeriodRange[]): string {
   return periods.map((p) => `${p.from}-${p.to}`).join(',');
+}
+
+/** Inverse of encodePeriodsParam; null when the param is missing or any part is malformed. */
+export function decodePeriodsParam(raw: string | null): PeriodRange[] | null {
+  if (!raw) return null;
+  const out: PeriodRange[] = [];
+  for (const part of raw.split(',')) {
+    const m = /^(\d{4})-(\d{4})$/.exec(part);
+    if (!m || Number(m[1]) > Number(m[2])) return null;
+    out.push({ from: Number(m[1]), to: Number(m[2]) });
+  }
+  return out.length > 0 ? out : null;
 }
 
 function typePeriod(rows: TypePeriodStat[], periodLabels: string[], ct: ThemeColors): object {
@@ -340,6 +447,45 @@ function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
   };
 }
 
+// Citations per APC price band (WorksService.citationsByApcBand). Median as
+// bars, mean as a line: the gap between them shows how much a few highly
+// cited papers pull each band's mean up.
+function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
+  const sorted = [...rows].sort((a, b) => a.band_index - b.band_index);
+  const ax = axisBase(ct);
+  return {
+    backgroundColor: 'transparent',
+    grid: { left: 60, right: 28, top: 48, bottom: 50 },
+    legend: { top: 8, textStyle: { color: ct.muted } },
+    xAxis: { type: 'category', name: 'APC (USD)', nameLocation: 'middle', nameGap: 30, data: sorted.map((r) => r.band), ...ax, nameTextStyle: { color: ct.muted } },
+    yAxis: { type: 'value', name: 'Citations per paper', nameTextStyle: { color: ct.muted }, ...ax },
+    series: [
+      {
+        name: 'Median',
+        type: 'bar',
+        data: sorted.map((r) => r.median_citations),
+        itemStyle: { color: ct.colors[1], borderRadius: [3, 3, 0, 0] },
+        barMaxWidth: 48,
+      },
+      {
+        name: 'Mean',
+        type: 'line',
+        data: sorted.map((r) => Math.round(r.avg_citations * 10) / 10),
+        itemStyle: { color: ct.colors[0] },
+        lineStyle: { color: ct.colors[0] },
+      },
+    ],
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: any) => {
+        const p = Array.isArray(params) ? params[0] : params;
+        const r = sorted[p.dataIndex];
+        return `APC ${r.band}<br/>median ${r.median_citations} · mean ${r.avg_citations.toFixed(1)} citations · ${r.paper_count.toLocaleString()} papers`;
+      },
+    },
+  };
+}
+
 export function buildChartOption(
   chartId: string,
   data: ChartStatsData,
@@ -355,6 +501,10 @@ export function buildChartOption(
     case 'open-access':       return openAccess(data.oaByYear, ct);
     case 'type-period':       return typePeriod(data.typePeriod, periodLabels, ct);
     case 'apc-by-publisher':  return apcByPublisher(data.apc, ct);
+    case 'citations-by-apc':  return citationsByApcBand(data.apcCitations, ct);
+    case 'citations-per-paper-by-year': return citationsPerPaperByYear(data.byYear, ct);
+    case 'citations-per-paper-by-type': return citationsPerPaperByType(data.byType, ct);
+    case 'oa-share-by-year':  return oaShareByYear(data.oaByYear, ct);
     default:                  return papersByField(data.byField, ct);
   }
 }
@@ -368,4 +518,20 @@ export function makeThemeColors(isDark: boolean): ThemeColors {
       ? ['#cbf7ed', '#8ea8c3', '#6aaccc', '#406e8e', '#4a7fa8']
       : ['#23395b', '#406e8e', '#6aaccc', '#8ea8c3', '#9db5ca'],
   };
+}
+
+/**
+ * How many papers one chart actually covers, for the caption under it. Most
+ * charts cover the whole (filtered) corpus, but the APC charts only see works
+ * with APC data, the publisher chart only its top publishers, and the scatter
+ * a random sample.
+ */
+export function chartCoverage(chartId: string, data: ChartStatsData): string {
+  const sum = (rows: { paper_count: number }[]) => rows.reduce((s, r) => s + Number(r.paper_count), 0);
+  switch (chartId) {
+    case 'citations-by-apc':  return `${sum(data.apcCitations).toLocaleString()} papers with APC data`;
+    case 'apc-by-publisher':  return `${sum(data.apc).toLocaleString()} papers from the publishers shown`;
+    case 'year-vs-citations': return `random sample of ${data.scatter.length.toLocaleString()} papers`;
+    default:                  return `${sum(data.byYear).toLocaleString()} papers`;
+  }
 }

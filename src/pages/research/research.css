@@ -1,0 +1,433 @@
+.researchPage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 24px 32px;
+  max-width: 1280px;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+}
+
+.researchListHead,
+.researchHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.researchTitle {
+  margin: 0;
+  font-size: 1.6rem;
+}
+
+.researchLead,
+.researchHint {
+  margin: 4px 0 0;
+  color: var(--text-3);
+  font-size: 13.5px;
+  max-width: 720px;
+}
+
+.researchMuted {
+  color: var(--text-3);
+  font-size: 13.5px;
+  margin: 0;
+}
+
+.researchError {
+  margin: 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.researchCard {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.researchCardTitle {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.researchStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.researchFormActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.researchEmpty {
+  align-items: center;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.researchEmpty svg {
+  width: 32px;
+  height: 32px;
+}
+
+.researchGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.researchTile {
+  height: 100%;
+  gap: 6px;
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+
+.researchTile:hover {
+  border-color: var(--primary);
+}
+
+.researchTileName {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.researchTileDesc {
+  font-size: 13.5px;
+  color: var(--text);
+}
+
+.researchTileMeta,
+.researchTileDate {
+  font-size: 12.5px;
+  color: var(--text-3);
+  margin: 0;
+}
+
+/* Pool filter editor (shared by the list page form and the Papers tab). */
+.poolFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.poolFilter {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+}
+
+.poolFilterGrow {
+  flex: 1;
+  min-width: 220px;
+}
+
+.poolFilterYear {
+  min-width: 0;
+  width: 110px;
+}
+
+/* Detail page header: name and description edit in place. */
+.researchHeadMain {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.researchNameInput,
+.researchDescInput {
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  padding: 2px 6px;
+  margin-left: -6px;
+}
+
+.researchNameInput {
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.researchDescInput {
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+.researchNameInput:hover,
+.researchDescInput:hover {
+  border-color: var(--border);
+}
+
+.researchNameInput:focus,
+.researchDescInput:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--panel);
+}
+
+.researchTabs {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+
+.researchChartGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.researchChart {
+  display: flex;
+  flex-direction: column;
+  height: 340px;
+  overflow: hidden;
+}
+
+.researchChartHead {
+  padding: 9px 14px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.researchChartBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.researchTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.researchTable th {
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 600;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.researchTable td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.researchTable td:nth-child(n + 2) {
+  white-space: nowrap;
+}
+
+.researchPickedTag {
+  margin-left: 8px;
+}
+
+.researchIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+
+.researchIconBtn:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.researchItems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+.researchItemHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.researchItemName {
+  font-weight: 600;
+}
+
+.researchItemNote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.researchTextarea {
+  height: auto;
+  min-height: 60px;
+  padding: 8px 10px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.researchNotes {
+  min-height: 360px;
+}
+
+.researchNotesHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.researchSaveStatus {
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  margin-left: 6px;
+}
+
+.researchMapCard {
+  padding: 0;
+  overflow: hidden;
+}
+
+.researchMap {
+  height: 560px;
+  width: 100%;
+}
+
+.researchHeadSide {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.researchToolbar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.researchToolbarRow {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.researchToolbarRow a.uiBtn {
+  text-decoration: none;
+}
+
+.researchSharePanel {
+  width: min(420px, 100%);
+  align-self: flex-end;
+}
+
+.researchShareForm {
+  display: flex;
+  gap: 8px;
+}
+
+.researchShareForm .uiInput {
+  flex: 1;
+  min-width: 0;
+}
+
+.researchShareList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13.5px;
+}
+
+.researchShareList li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.researchFrozenLine {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.researchTileTag {
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.researchItemNoteText,
+.researchNotesText {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 13.5px;
+}
+
+@container (max-width: 1024px) {
+  .researchChartGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (max-width: 640px) {
+  .researchToolbar,
+  .researchToolbarRow {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+
+  .researchSharePanel {
+    align-self: stretch;
+  }
+
+  .researchPage {
+    padding: 14px 12px 24px;
+  }
+
+  .researchMap {
+    height: 420px;
+  }
+
+  .researchTable td:nth-child(4),
+  .researchTable th:nth-child(4) {
+    display: none;
+  }
+}
