@@ -1,0 +1,81 @@
+# CI on every push/PR to main (GitHub-hosted runner); CD to the server PC on
+# pushes to main, through a self-hosted runner installed on that PC (it polls
+# GitHub, so the server needs no open inbound port). Setup: runner label insyx-server + repo vars DEPLOY_ENABLED, DEPLOY_DIR.
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: ci-${{ github.ref }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20 # same as the Dockerfile
+          cache: npm
+
+      - run: npm ci
+
+      # Report-only until the existing lint errors are cleaned up.
+      - name: Lint (report only)
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Unit tests
+        run: npm test
+
+      # tsc -b + vite build. No VITE_* keys here: the bundle just builds without them.
+      - name: Type check and build
+        run: npm run build
+
+      # Rollup/tslib problems have shown up only in the production image build before.
+      - name: Docker image builds
+        run: docker build -t insyx-frontend:ci .
+
+  deploy:
+    name: Deploy to the server PC
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, insyx-server]
+    timeout-minutes: 30
+    concurrency:
+      group: deploy-frontend
+      cancel-in-progress: false
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ vars.DEPLOY_DIR }}
+    steps:
+      # The server checkout's own .env supplies VITE_MAPTILER_KEY / VITE_GOOGLE_CLIENT_ID at build time.
+      - name: Update the deployed checkout to this commit
+        run: |
+          git fetch origin main
+          git reset --hard "${{ github.sha }}"
+
+      - name: Rebuild and restart
+        run: docker compose up -d --build
+
+      - name: Health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8081/ > /dev/null; then
+              echo "Frontend up"; exit 0
+            fi
+            sleep 5
+          done
+          echo "Frontend did not come up in time"; docker logs --tail 80 insyx-frontend; exit 1
