@@ -1,11 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import LiquidGlass from "liquid-glass-react";
 import { useAuth } from "../../auth/useAuth";
-import ThemeToggle from "../../components/layout/ThemeToggle";
-import "./home.css";
-
-const HeroGradient = lazy(() => import("./HeroGradient"));
+import AuthLayout from "./AuthLayout";
 
 /** Opened from the confirmation email: confirms the address, starts a session and enters the app. */
 export default function VerifyEmailPage() {
@@ -31,34 +27,7 @@ export default function VerifyEmailPage() {
   }, [token, verifyEmail, navigate]);
 
   return (
-    <main className="homePage">
-      <Suspense fallback={null}>
-        <HeroGradient />
-      </Suspense>
-      <div className="homeHeroScrim" aria-hidden="true" />
-
-      <section className="homeHero">
-        <div className="homeHeroContent">
-          <p className="homeEyebrow">OpenAlex-powered bibliometrics</p>
-          <h1 className="homeTitle">Insyx: explore research in three dimensions</h1>
-        </div>
-        <div className="homeThemeToggleWrap">
-          <ThemeToggle compact />
-        </div>
-      </section>
-
-      <aside className="homePanel">
-        <LiquidGlass
-          className="homePanelCard homePanelCardFixedVerify"
-          style={{ position: "absolute", top: "50%", left: "50%" }}
-          cornerRadius={20}
-          padding="28px"
-          blurAmount={0.18}
-          saturation={130}
-          aberrationIntensity={1}
-          elasticity={0}
-          mode="standard"
-        >
+    <AuthLayout>
           <p className="homePanelLabel">Confirm email</p>
           <h2 className="homeFormTitle">{error ? "Link not valid" : "Confirming your email…"}</h2>
           {error ? (
@@ -69,8 +38,6 @@ export default function VerifyEmailPage() {
               </p>
             </>
           ) : null}
-        </LiquidGlass>
-      </aside>
-    </main>
+    </AuthLayout>
   );
 }

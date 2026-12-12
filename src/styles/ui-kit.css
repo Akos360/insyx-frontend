@@ -372,3 +372,38 @@
   padding: 0 1px;
   font-weight: 700;
 }
+
+/* Every dropdown: no native arrow (it ignored the theme and looked different
+   per browser), a chevron drawn in the theme's muted text color instead.
+   Longhands + select:not([multiple]) so a page's own `background:` shorthand
+   and padding (one class, lower specificity) keep their color but not the arrow. */
+select:not([multiple]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--text-3) 50%),
+    linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 30px;
+  cursor: pointer;
+}
+
+/* Compact dropdown for card headers and toolbars (same look as .uiInput, smaller). */
+.uiSelectSm {
+  height: 30px;
+  box-sizing: border-box;
+  background-color: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-family: inherit;
+  padding-left: 10px;
+}
+
+.uiSelectSm:focus {
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
+}

@@ -78,8 +78,6 @@
   --app-input-bg: var(--panel);
   --app-shadow: rgba(0, 0, 0, .4);
   --app-icon-filter: invert(1);
-  --app-glass-tint: oklch(35% 0.03 255 / 38%);
-  --app-glass-border: oklch(85% 0.05 195 / 28%);
   accent-color: var(--primary);
   scrollbar-color: var(--border-strong) var(--surface);
 }
@@ -132,8 +130,6 @@
   --app-input-bg: var(--panel);
   --app-shadow: rgba(16, 24, 40, .1);
   --app-icon-filter: none;
-  --app-glass-tint: oklch(100% 0 0 / 45%);
-  --app-glass-border: oklch(100% 0 0 / 60%);
   accent-color: var(--primary);
   scrollbar-color: var(--border-strong) var(--panel-2);
 }
@@ -188,8 +184,6 @@
     --app-input-bg: var(--panel);
     --app-shadow: rgba(16, 24, 40, .1);
     --app-icon-filter: none;
-    --app-glass-tint: oklch(100% 0 0 / 45%);
-    --app-glass-border: oklch(100% 0 0 / 60%);
     accent-color: var(--primary);
     scrollbar-color: var(--border-strong) var(--panel-2);
   }

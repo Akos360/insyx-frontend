@@ -11,6 +11,8 @@ export interface GlobeView {
   bearing: number;
   isGlobe: boolean;
   showInstitutions: boolean;
+  /** Country collaboration arcs; optional so views saved before it existed stay valid. */
+  showArcs?: boolean;
 }
 
 function defaultView(compact: boolean): GlobeView {

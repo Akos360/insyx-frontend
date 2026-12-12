@@ -1,11 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import LiquidGlass from "liquid-glass-react";
 import { useAuth } from "../../auth/useAuth";
-import ThemeToggle from "../../components/layout/ThemeToggle";
-import "./home.css";
-
-const HeroGradient = lazy(() => import("./HeroGradient"));
+import AuthLayout from "./AuthLayout";
+import PasswordInput from "../../components/common/PasswordInput";
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate();
@@ -42,40 +39,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="homePage">
-      <Suspense fallback={null}>
-        <HeroGradient />
-      </Suspense>
-      <div className="homeHeroScrim" aria-hidden="true" />
-
-      <section className="homeHero">
-        <div className="homeHeroContent">
-          <p className="homeEyebrow">OpenAlex-powered bibliometrics</p>
-          <h1 className="homeTitle">Insyx: explore research in three dimensions</h1>
-          <p className="homeDescription">
-            Search papers, trace author and institution profiles, and watch global research
-            activity unfold on a live 3D globe — all from OpenAlex's open scholarly dataset,
-            in one continuous session.
-          </p>
-        </div>
-
-        <div className="homeThemeToggleWrap">
-          <ThemeToggle compact />
-        </div>
-      </section>
-
-      <aside className="homePanel">
-        <LiquidGlass
-          className="homePanelCard homePanelCardFixedReset"
-          style={{ position: "absolute", top: "50%", left: "50%" }}
-          cornerRadius={20}
-          padding="28px"
-          blurAmount={0.18}
-          saturation={130}
-          aberrationIntensity={1}
-          elasticity={0}
-          mode="standard"
-        >
+    <AuthLayout>
           <p className="homePanelLabel">Reset password</p>
           <h2 className="homeFormTitle">Choose a new password</h2>
 
@@ -90,8 +54,7 @@ export default function ResetPasswordPage() {
             <form className="homeForm" onSubmit={handleSubmit}>
               <label className="homeField">
                 <span className="homeFieldLabel">New password</span>
-                <input
-                  type="password"
+                <PasswordInput
                   className="homeInput"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
@@ -102,8 +65,7 @@ export default function ResetPasswordPage() {
 
               <label className="homeField">
                 <span className="homeFieldLabel">Confirm new password</span>
-                <input
-                  type="password"
+                <PasswordInput
                   className="homeInput"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
@@ -125,8 +87,6 @@ export default function ResetPasswordPage() {
               </button>
             </form>
           )}
-        </LiquidGlass>
-      </aside>
-    </main>
+    </AuthLayout>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
-  getStatsByYear, getStatsByField, getStatsByType, getStatsScatter, getStatsOaByYear,
+  getStatsByYear, getStatsByField, getStatsByType, getStatsByCountry, getStatsScatter, getStatsOaByYear,
   getStatsTypePeriod, getStatsApc, getStatsApcCitations, type ChartFilters,
 } from '../api/works';
 import { getResearchStats } from '../api/research';
@@ -23,6 +23,8 @@ export const CHART_SERIES: Record<string, StatsSeries> = {
   'citations-per-paper-by-year': 'byYear',
   'citations-per-paper-by-type': 'byType',
   'oa-share-by-year':  'oaByYear',
+  'papers-by-country': 'byCountry',
+  'citations-per-paper-by-country': 'byCountry',
 };
 
 /** Query-key segment + fetcher per series; the key segments are shared with SingleChartPage so the cache is too. */
@@ -30,6 +32,7 @@ export const SERIES_FETCH: { [S in StatsSeries]: { key: string; fetch: (filters:
   byYear:     { key: 'by-year',     fetch: getStatsByYear },
   byField:    { key: 'by-field',    fetch: getStatsByField },
   byType:     { key: 'by-type',     fetch: getStatsByType },
+  byCountry:  { key: 'by-country',  fetch: getStatsByCountry },
   scatter:    { key: 'scatter',     fetch: (filters) => getStatsScatter(filters) },
   oaByYear:   { key: 'oa-ratio',    fetch: getStatsOaByYear },
   typePeriod: { key: 'type-period', fetch: getStatsTypePeriod },
@@ -81,6 +84,7 @@ export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStats
   const byYear = useSeries('byYear', filters, staleTime, researchId);
   const byField = useSeries('byField', filters, staleTime, researchId);
   const byType = useSeries('byType', filters, staleTime, researchId);
+  const byCountry = useSeries('byCountry', filters, staleTime, researchId);
   const scatter = useSeries('scatter', filters, staleTime, researchId);
   const oaByYear = useSeries('oaByYear', filters, staleTime, researchId);
   const typePeriod = useSeries('typePeriod', filters, staleTime, researchId);
@@ -92,14 +96,15 @@ export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStats
       byYear: byYear.data ?? [],
       byField: byField.data ?? [],
       byType: byType.data ?? [],
+      byCountry: byCountry.data ?? [],
       scatter: scatter.data ?? [],
       oaByYear: oaByYear.data ?? [],
       typePeriod: typePeriod.data ?? [],
       apc: apc.data ?? [],
       apcCitations: apcCitations.data ?? [],
     }),
-    [byYear.data, byField.data, byType.data, scatter.data, oaByYear.data, typePeriod.data, apc.data, apcCitations.data],
+    [byYear.data, byField.data, byType.data, byCountry.data, scatter.data, oaByYear.data, typePeriod.data, apc.data, apcCitations.data],
   );
 
-  return { data, queries: { byYear, byField, byType, scatter, oaByYear, typePeriod, apc, apcCitations } };
+  return { data, queries: { byYear, byField, byType, byCountry, scatter, oaByYear, typePeriod, apc, apcCitations } };
 }

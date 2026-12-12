@@ -5,15 +5,18 @@ import { LuCheck, LuFolderPlus, LuPlus } from "react-icons/lu";
 import { addResearchItem, createResearch, listResearch, type ResearchItemKind } from "../../api/research";
 import "./research-widgets.css";
 
-type Props = {
+type Item = {
   kind: ResearchItemKind;
   refId: string;
   /** Title / name shown in the research's lists. */
   label: string;
 };
 
-/** "Add to research" popover for a paper, author or institution page. */
-export default function AddToResearchButton({ kind, refId, label }: Props) {
+type Props = Item | { items: Item[] };
+
+/** "Add to research" popover for a paper, author or institution page, or for a selection of rows. */
+export default function AddToResearchButton(props: Props) {
+  const items = "items" in props ? props.items : [props];
   const [open, setOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [addedTo, setAddedTo] = useState<Set<string>>(new Set());
@@ -47,7 +50,7 @@ export default function AddToResearchButton({ kind, refId, label }: Props) {
 
   const add = useMutation({
     mutationFn: async (researchId: string) => {
-      await addResearchItem(researchId, { kind, refId, label });
+      await addAll(researchId, items);
       return researchId;
     },
     onSuccess: (researchId) => {
@@ -61,7 +64,7 @@ export default function AddToResearchButton({ kind, refId, label }: Props) {
   const create = useMutation({
     mutationFn: async (name: string) => {
       const r = await createResearch({ name });
-      await addResearchItem(r.id, { kind, refId, label });
+      await addAll(r.id, items);
       return r.id;
     },
     onSuccess: (researchId) => {
@@ -83,7 +86,7 @@ export default function AddToResearchButton({ kind, refId, label }: Props) {
         onClick={() => setOpen((o) => !o)}
       >
         <LuFolderPlus aria-hidden="true" />
-        Add to research
+        {"items" in props ? `Add ${items.length} to research` : "Add to research"}
       </button>
       {open && (
         <div className="addResearchPop uiCard" role="dialog" aria-label="Add to research">
@@ -136,4 +139,9 @@ export default function AddToResearchButton({ kind, refId, label }: Props) {
       )}
     </div>
   );
+}
+
+// Sequential: a selection is at most one results page, and adding is idempotent on the backend.
+async function addAll(researchId: string, items: Item[]) {
+  for (const item of items) await addResearchItem(researchId, item);
 }

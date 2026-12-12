@@ -1,14 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import LiquidGlass from "liquid-glass-react";
-import ThemeToggle from "../../components/layout/ThemeToggle";
 import GoogleSignInButton, { isGoogleSignInAvailable } from "../../components/auth/GoogleSignInButton";
 import { useAuth } from "../../auth/useAuth";
 import { useAfterLoginPath } from "../../auth/afterLoginPath";
 import { EMAIL_NOT_VERIFIED, resendVerification } from "../../api/auth";
-import "./home.css";
-
-const HeroGradient = lazy(() => import("./HeroGradient"));
+import AuthLayout from "./AuthLayout";
+import PasswordInput from "../../components/common/PasswordInput";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -74,40 +71,7 @@ export default function HomePage() {
   if (!loading && user) return <Navigate to={afterLogin} replace />;
 
   return (
-    <main className="homePage">
-      <Suspense fallback={null}>
-        <HeroGradient />
-      </Suspense>
-      <div className="homeHeroScrim" aria-hidden="true" />
-
-      <section className="homeHero">
-        <div className="homeHeroContent">
-          <p className="homeEyebrow">OpenAlex-powered bibliometrics</p>
-          <h1 className="homeTitle">Insyx: explore research in three dimensions</h1>
-          <p className="homeDescription">
-            Search papers, trace author and institution profiles, and watch global research
-            activity unfold on a live 3D globe — all from OpenAlex's open scholarly dataset,
-            in one continuous session.
-          </p>
-        </div>
-
-        <div className="homeThemeToggleWrap">
-          <ThemeToggle compact />
-        </div>
-      </section>
-
-      <aside className="homePanel">
-        <LiquidGlass
-          className="homePanelCard homePanelCardFixed"
-          style={{ position: "absolute", top: "50%", left: "50%" }}
-          cornerRadius={20}
-          padding="28px"
-          blurAmount={0.18}
-          saturation={130}
-          aberrationIntensity={1}
-          elasticity={0}
-          mode="standard"
-        >
+    <AuthLayout>
           <p className="homePanelLabel">{isRegister ? "Register" : "Login"}</p>
           <h2 className="homeFormTitle">
             {isRegister ? "Create your account" : "Welcome back"}
@@ -134,8 +98,7 @@ export default function HomePage() {
                   <Link to="/forgot-password" className="homeForgotLink">Forgot password?</Link>
                 )}
               </span>
-              <input
-                type="password"
+              <PasswordInput
                 name="password"
                 autoComplete={isRegister ? "new-password" : "current-password"}
                 className="homeInput"
@@ -149,8 +112,7 @@ export default function HomePage() {
             {isRegister ? (
               <label className="homeField">
                 <span className="homeFieldLabel">Confirm Password</span>
-                <input
-                  type="password"
+                <PasswordInput
                   name="confirmPassword"
                   autoComplete="new-password"
                   className="homeInput"
@@ -210,8 +172,6 @@ export default function HomePage() {
               {isRegister ? "Login" : "Register"}
             </button>
           </p>
-        </LiquidGlass>
-      </aside>
-    </main>
+    </AuthLayout>
   );
 }

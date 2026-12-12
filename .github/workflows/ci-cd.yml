@@ -31,10 +31,8 @@ jobs:
 
       - run: npm ci
 
-      # Report-only until the existing lint errors are cleaned up.
-      - name: Lint (report only)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
 
       - name: Unit tests
         run: npm test

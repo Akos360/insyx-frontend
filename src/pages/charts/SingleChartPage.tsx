@@ -1,4 +1,3 @@
-// @ts-ignore
 import 'echarts-gl';
 import ReactECharts from 'echarts-for-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -25,7 +24,7 @@ import './single-chart-page.css';
 const MAX_PERIODS = 12;
 
 const EMPTY_STATS: ChartStatsData = {
-  byYear: [], byField: [], byType: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
+  byYear: [], byField: [], byType: [], byCountry: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
 };
 
 function isValidPeriod(p: PeriodRange): boolean {
@@ -158,7 +157,7 @@ export default function SingleChartPage() {
     if (isTypePeriod && is3dView) {
       return typePeriodBar3d(data.typePeriod, periodLabels, ct);
     }
-    const base = buildChartOption(chartId, data, ct, periodLabels) as any;
+    const base = buildChartOption(chartId, data, ct, periodLabels) as { grid?: { bottom?: number } };
     if (!isZoomable) return base;
     return {
       ...base,
@@ -187,7 +186,7 @@ export default function SingleChartPage() {
   function zoomBy(factor: number) {
     const inst = echartsRef.current?.getEchartsInstance();
     if (!inst) return;
-    const dz = (inst.getOption() as any)?.dataZoom?.[0];
+    const dz = (inst.getOption() as { dataZoom?: { start?: number; end?: number }[] }).dataZoom?.[0];
     const start = dz?.start ?? 0;
     const end = dz?.end ?? 100;
     const mid = (start + end) / 2;
@@ -397,7 +396,7 @@ export default function SingleChartPage() {
                 )}
               </div>
               <select
-                className="scYearInput"
+                className="uiSelectSm"
                 style={{ width: '100%' }}
                 value={field}
                 onChange={e => setField(e.target.value)}

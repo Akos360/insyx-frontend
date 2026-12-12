@@ -94,6 +94,8 @@
 .globeScreenshotBtn         { top: 222px; }
 .globeFullscreenBtn         { top: 266px; }
 .globeInstitutionsToggleBtn { top: 310px; }
+.globeArcsToggleBtn         { top: 354px; }
+.globeArcsToggleBtnOn       { color: var(--accent-text); background: var(--accent-soft); }
 
 /* Compact: push MapLibre's ctrl group below the 25px expand button in the card corner. */
 .mapGlobeWrapperCompact .maplibregl-ctrl-top-right {

@@ -151,6 +151,8 @@ export default function AuthorPage() {
 
   const flag = countryFlag(profile.countryCode);
   const displayName = humanizeAuthors(profile.displayName) || authorId;
+  // OpenAlex stores the ORCID as a full URL; keep only the bare id.
+  const orcidId = profile.orcid?.replace(/^https?:\/\/orcid\.org\//, '');
 
   return (
     <div className="authorPage">
@@ -170,16 +172,16 @@ export default function AuthorPage() {
           </div>
         </div>
         <AddToResearchButton kind="author" refId={authorId} label={displayName} />
-        {profile.orcid && (
+        {orcidId && (
           <a
             className="authorOrcid"
-            href={`https://orcid.org/${profile.orcid}`}
+            href={`https://orcid.org/${orcidId}`}
             target="_blank"
             rel="noreferrer"
             title="View ORCID profile"
           >
             <span className="authorOrcidId">ORCID</span>
-            {profile.orcid}
+            {orcidId}
             <BsBoxArrowUpRight size={11} />
           </a>
         )}

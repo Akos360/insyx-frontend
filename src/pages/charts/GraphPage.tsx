@@ -1,4 +1,3 @@
-// @ts-ignore
 import 'echarts-gl';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';

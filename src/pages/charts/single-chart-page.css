@@ -220,17 +220,25 @@
   gap: 6px;
 }
 .scYearInput {
-  width: 68px;
-  padding: 4px 6px;
-  background: var(--app-bg);
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  color: var(--app-text);
-  font-size: 0.8rem;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
 }
+/* Spinners don't fit the narrow sidebar inputs; typing a year is the use case. */
+.scYearInput { appearance: textfield; -moz-appearance: textfield; }
+.scYearInput::-webkit-inner-spin-button,
+.scYearInput::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .scYearInput:focus {
-  outline: none;
-  border-color: var(--app-accent);
+  outline: 2px solid var(--primary);
+  outline-offset: -1px;
 }
 .scYearSep {
   color: var(--app-text-muted);
@@ -279,12 +287,15 @@
 }
 
 .scResetBtn {
-  padding: 7px 12px;
-  background: none;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-  color: var(--app-text-muted);
-  font-size: 0.75rem;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
   transition: border-color 120ms ease, color 120ms ease;
 }

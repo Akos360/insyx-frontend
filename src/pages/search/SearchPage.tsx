@@ -19,6 +19,9 @@ import Highlight from "../../components/common/Highlight";
 import SortableTh from "../../components/common/SortableTh";
 import Pagination from "../../components/common/Pagination";
 import ErrorState from "../../components/common/ErrorState";
+import SelectionCheckbox from "../../components/common/SelectionCheckbox";
+import { useRowSelection } from "../../components/common/useRowSelection";
+import AddToResearchButton from "../../components/research/AddToResearchButton";
 import { createResearch } from "../../api/research";
 import "./search-page.css";
 
@@ -59,6 +62,7 @@ function SearchSkeletonRows() {
     <>
       {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
         <tr key={i} className="searchTr searchTrSkeleton">
+          <td className="searchTd searchTdCheck" />
           <td className="searchTd searchTdTitle">
             <div className="uiSkel" style={{ height: 13, width: `${60 + (i % 3) * 10}%`, marginBottom: 6 }} />
             <div className="uiSkel" style={{ height: 11, width: `${30 + (i % 4) * 8}%` }} />
@@ -182,6 +186,9 @@ export default function SearchPage() {
     placeholderData: (prev) => prev,
   });
   const items = data?.items ?? [];
+  const selection = useRowSelection();
+  const pageRows = items.map((w) => ({ id: w.id, label: w.title }));
+  const pageSelected = pageRows.filter((r) => selection.selected.has(r.id)).length;
   const total = data?.total ?? 0;
 
   function handleSort(key: SortKey, shiftKey: boolean) {
@@ -397,6 +404,21 @@ export default function SearchPage() {
         )}
       </div>
 
+      {selection.selected.size > 0 && (
+        <div className="searchSelectionBar">
+          <span className="searchSelectionCount">
+            {selection.selected.size} paper{selection.selected.size !== 1 ? "s" : ""} selected
+          </span>
+          <AddToResearchButton
+            key={[...selection.selected.keys()].join(",")}
+            items={[...selection.selected].map(([refId, label]) => ({ kind: "work", refId, label }))}
+          />
+          <button type="button" className="uiBtn uiBtnGhost" onClick={selection.clear}>
+            Clear
+          </button>
+        </div>
+      )}
+
       <section className="uiCard searchResultsCard">
         <div className="uiCardHead">
           <div className="uiCardTitle">
@@ -435,6 +457,15 @@ export default function SearchPage() {
             <table className={"searchTable" + (isPlaceholderData ? " searchTableStale" : "")}>
               <thead>
                 <tr>
+                  <th className="searchTh searchThCheck">
+                    <SelectionCheckbox
+                      label="Select all papers on this page"
+                      checked={pageRows.length > 0 && pageSelected === pageRows.length}
+                      indeterminate={pageSelected > 0 && pageSelected < pageRows.length}
+                      disabled={loading}
+                      onChange={() => selection.togglePage(pageRows)}
+                    />
+                  </th>
                   {cols.map((col) => (
                     <SortableTh
                       key={col.key}
@@ -456,9 +487,16 @@ export default function SearchPage() {
                   items.map((w) => (
                     <tr
                       key={w.id}
-                      className="searchTr"
+                      className={`searchTr${selection.selected.has(w.id) ? " searchTrSelected" : ""}`}
                       onClick={() => navigate(`/paper/${w.id}`)}
                     >
+                      <td className="searchTd searchTdCheck" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheckbox
+                          label={`Select ${w.title}`}
+                          checked={selection.selected.has(w.id)}
+                          onChange={() => selection.toggle(w.id, w.title)}
+                        />
+                      </td>
                       <td className="searchTd searchTdTitle">
                         <div className="searchRowTitle">
                           {/* stopPropagation: the row's own click handler would navigate a second time. */}

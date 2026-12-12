@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { YearStat, FieldStat, TypeStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat } from "../charts/buildChartOption";
+import type { YearStat, FieldStat, TypeStat, CountryStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat } from "../charts/buildChartOption";
 
 export type Work = {
   id: string;
@@ -297,6 +297,34 @@ export type CountryWorkCount = {
   workCount: number;
 };
 
+export type CountryCollaboration = {
+  a: string;
+  b: string;
+  paperCount: number;
+  from: [number, number]; // [lng, lat]
+  to: [number, number];
+};
+
+export type InstitutionCollaborator = {
+  id: string;
+  name: string;
+  countryCode: string;
+  paperCount: number;
+  coordinates: [number, number]; // [lng, lat]
+};
+
+export async function getCountryCollaborations(limit = 60): Promise<CountryCollaboration[]> {
+  const res = await api.get<CountryCollaboration[]>("/works/collaborations/countries", { params: { limit } });
+  return res.data;
+}
+
+export async function getInstitutionCollaborators(id: string, limit = 50): Promise<InstitutionCollaborator[]> {
+  const res = await api.get<InstitutionCollaborator[]>(`/works/institutions/${encodeURIComponent(id)}/collaborators`, {
+    params: { limit },
+  });
+  return res.data;
+}
+
 export async function getInstitutionsByCountry(): Promise<CountryWorkCount[]> {
   const res = await api.get<CountryWorkCount[]>("/works/institutions/by-country");
   return res.data;
@@ -395,6 +423,11 @@ export async function getStatsByYear(filters: ChartFilters = {}): Promise<YearSt
 
 export async function getStatsByField(filters: ChartFilters = {}): Promise<FieldStat[]> {
   const res = await api.get<FieldStat[]>("/works/stats/by-field", { params: filters });
+  return res.data;
+}
+
+export async function getStatsByCountry(filters: ChartFilters = {}): Promise<CountryStat[]> {
+  const res = await api.get<CountryStat[]>("/works/stats/by-country", { params: filters });
   return res.data;
 }
 

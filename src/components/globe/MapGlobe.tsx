@@ -1,13 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import type { Feature, FeatureCollection, Point, Polygon } from "geojson";
+import type { Feature, FeatureCollection, LineString, Point, Polygon } from "geojson";
 import { MdMyLocation } from "react-icons/md";
 import { BsCamera, BsFullscreen, BsFullscreenExit, BsEye, BsEyeSlash } from "react-icons/bs";
+import { LuWaypoints } from "react-icons/lu";
 import { useTheme } from "../../theme/useTheme";
-import { getInstitutionsMap, type InstitutionFeature, type InstitutionFeatureCollection } from "../../api/works";
+import {
+  getCountryCollaborations,
+  getInstitutionCollaborators,
+  getInstitutionsByCountry,
+  getInstitutionsMap,
+  type CountryWorkCount,
+  type InstitutionFeature,
+  type InstitutionFeatureCollection,
+} from "../../api/works";
 import { loadGlobeView, saveGlobeView, DEFAULT_CENTER } from "./globeViewStore";
 import GlobeFetchNotice from "./GlobeFetchNotice";
+import { CHOROPLETH_RANGE, choroplethColorExpr } from "./choropleth";
+import { arcsToGeoJson, type Arc } from "./arcs";
+import { countryName } from "../../charts/buildChartOption";
 import "./MapGlobe.css";
 
 // maplibre-gl's worker is two ES modules where the worker imports the shared
@@ -45,6 +57,49 @@ function emphasizeCountryBorders(map: maplibregl.Map, theme: "light" | "dark") {
     18, 6,
     22, 7.5,
   ] as never);
+}
+
+// dataviz-light paints land and water in near-identical grays (Background
+// hsl(0,0%,97%), Water hsl(240,2%,88%)), so on the light page the globe
+// washed into the background. Blue water + white land gives it an outline.
+function recolorLightBase(map: maplibregl.Map, theme: "light" | "dark") {
+  if (theme !== "light") return;
+  if (map.getLayer("Background")) map.setPaintProperty("Background", "background-color", "#ffffff");
+  if (map.getLayer("Water")) map.setPaintProperty("Water", "fill-color", "#c9dcf2");
+  if (map.getLayer("Water shadow")) map.setPaintProperty("Water shadow", "fill-color", "#b4cbe6");
+}
+
+// ---------------------------------------------------------------------------
+// 2D choropleth: countries shaded by paper count
+// ---------------------------------------------------------------------------
+
+// MapTiler's countries tileset: source-layer `administrative`, `level` 0 =
+// country, `iso_a2` = the same ISO code /works/institutions/by-country returns.
+const COUNTRY_SOURCE_ID = "countries";
+const COUNTRY_FILL_LAYER_ID = "country-fill";
+const COUNTRY_TILES_URL = `https://api.maptiler.com/tiles/countries/tiles.json?key=${KEY}`;
+
+function syncCountryLayer(map: maplibregl.Map, counts: CountryWorkCount[] | null, theme: "light" | "dark", isGlobe: boolean) {
+  if (!counts) return;
+  if (!map.getSource(COUNTRY_SOURCE_ID)) {
+    map.addSource(COUNTRY_SOURCE_ID, { type: "vector", url: COUNTRY_TILES_URL });
+  }
+  if (!map.getLayer(COUNTRY_FILL_LAYER_ID)) {
+    map.addLayer(
+      {
+        id: COUNTRY_FILL_LAYER_ID,
+        type: "fill",
+        source: COUNTRY_SOURCE_ID,
+        "source-layer": "administrative",
+        filter: ["==", ["get", "level"], 0],
+        paint: { "fill-opacity": 0.85 },
+      },
+      // Under the borders and labels, above land and water.
+      map.getLayer(COUNTRY_BORDER_LAYER_ID) ? COUNTRY_BORDER_LAYER_ID : undefined,
+    );
+  }
+  map.setPaintProperty(COUNTRY_FILL_LAYER_ID, "fill-color", choroplethColorExpr(counts, theme) as never);
+  map.setLayoutProperty(COUNTRY_FILL_LAYER_ID, "visibility", isGlobe ? "none" : "visible");
 }
 
 // Degrees of bounding-box padding beyond the visible viewport. Avoids re-fetching
@@ -336,6 +391,34 @@ const EMPTY_POLY_FC: FeatureCollection<Polygon> = { type: "FeatureCollection", f
 // syncInstitutionLayers for why.
 const HIT_TEST_LAYER_IDS = ["inst-circle"];
 
+const ARC_SOURCE_ID = "collab-arcs";
+const ARC_COLOR: Record<"light" | "dark", string> = { light: "#c2410c", dark: "#fbbf24" };
+const EMPTY_LINE_FC: FeatureCollection<LineString> = { type: "FeatureCollection", features: [] };
+
+// Collaboration arcs: great-circle lines, wider and more opaque the more
+// papers they share (log scale, see arcsToGeoJson). Added below the
+// institution layers so institutions stay clickable on top of the lines.
+function ensureArcLayer(map: maplibregl.Map, theme: "light" | "dark", data: FeatureCollection<LineString>) {
+  if (!map.getSource(ARC_SOURCE_ID)) map.addSource(ARC_SOURCE_ID, { type: "geojson", data });
+  else (map.getSource(ARC_SOURCE_ID) as maplibregl.GeoJSONSource).setData(data);
+  if (!map.getLayer(ARC_SOURCE_ID)) {
+    map.addLayer(
+      {
+        id: ARC_SOURCE_ID,
+        type: "line",
+        source: ARC_SOURCE_ID,
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: {
+          "line-width": ["interpolate", ["linear"], ["get", "weight"], 0, 0.6, 1, 4.5] as never,
+          "line-opacity": ["interpolate", ["linear"], ["get", "weight"], 0, 0.2, 1, 0.85] as never,
+        },
+      },
+      map.getLayer("inst-circle") ? "inst-circle" : undefined,
+    );
+  }
+  map.setPaintProperty(ARC_SOURCE_ID, "line-color", ARC_COLOR[theme]);
+}
+
 function ensureLayers(map: maplibregl.Map) {
   if (!map.getSource("inst-points")) {
     map.addSource("inst-points", { type: "geojson", data: EMPTY_POINT_FC });
@@ -385,9 +468,9 @@ function ensureLayers(map: maplibregl.Map) {
   }
 }
 
-// Institutions are plotted at their own coordinate (real once the lakehouse
-// has it, a generated-but-within-country placeholder until then — see
-// institution-coords.seed.json on the backend). Flat circles in 2D
+// Institutions are plotted at their real OpenAlex coordinate (from the
+// lakehouse, or the backend's institution-coords.json until the lakehouse
+// stores them). Flat circles in 2D
 // (mercator), extruded pillars in 3D (globe) — both gated by the eye
 // button's showInstitutions.
 //
@@ -424,14 +507,47 @@ const COLOR_GRADIENT_CSS = `linear-gradient(90deg, ${COLOR_STOPS.map(([t, c]) =>
 // log-scaled blend of paper + author counts) and, in 3D, pillar height
 // (log-scaled paper count) tell them apart. The live max counts answer "big
 // compared to what": the largest institution in the current view.
-function InstitutionLegend({ isGlobe, maxAuthors, maxWorks }: { isGlobe: boolean; maxAuthors: number; maxWorks: number }) {
+function InstitutionLegend({
+  isGlobe,
+  showInstitutions,
+  maxAuthors,
+  maxWorks,
+  maxCountryWorks,
+  theme,
+  arcsLabel,
+}: {
+  isGlobe: boolean;
+  showInstitutions: boolean;
+  maxAuthors: number;
+  maxWorks: number;
+  maxCountryWorks: number;
+  theme: "light" | "dark";
+  arcsLabel: string | null;
+}) {
+  const [low, high] = CHOROPLETH_RANGE[theme];
   return (
     <div className="globeLegend">
+      {arcsLabel && (
+        <div className="globeLegendRow">
+          <span className="globeLegendSwatch" style={{ background: ARC_COLOR[theme], height: 3 }} />
+          <span className="globeLegendText">{arcsLabel}</span>
+        </div>
+      )}
+      {!isGlobe && maxCountryWorks > 0 && (
+        <div className="globeLegendRow">
+          <span className="globeLegendSwatch" style={{ background: `linear-gradient(90deg, ${low}, ${high})` }} />
+          <span className="globeLegendText">
+            country: {theme === "dark" ? "brighter" : "darker"} = more papers (log scale, max {maxCountryWorks.toLocaleString()})
+          </span>
+        </div>
+      )}
+      {showInstitutions && (
       <div className="globeLegendRow">
         <span className="globeLegendSwatch" style={{ background: COLOR_GRADIENT_CSS }} />
         <span className="globeLegendText">darker = more papers &amp; authors (log scale)</span>
       </div>
-      {isGlobe && (
+      )}
+      {showInstitutions && isGlobe && (
         <div className="globeLegendRow">
           <span className="globeLegendHeightBars">
             <span className="globeLegendBar globeLegendBarSm" />
@@ -441,7 +557,7 @@ function InstitutionLegend({ isGlobe, maxAuthors, maxWorks }: { isGlobe: boolean
           <span className="globeLegendText">taller = more papers (log scale)</span>
         </div>
       )}
-      {(maxAuthors > 0 || maxWorks > 0) && (
+      {showInstitutions && (maxAuthors > 0 || maxWorks > 0) && (
         <div className="globeLegendRange">
           largest here: {maxWorks.toLocaleString()} papers · {maxAuthors.toLocaleString()} authors
         </div>
@@ -481,6 +597,74 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
   const [showInstitutions, setShowInstitutions] = useState(initialView.showInstitutions);
   const showInstitutionsRef = useRef(showInstitutions);
   showInstitutionsRef.current = showInstitutions;
+
+  // Collaboration arcs: a clicked institution's partners win over the country
+  // arcs toggle; clicking empty map clears the institution.
+  const [showArcs, setShowArcs] = useState(initialView.showArcs ?? false);
+  const [selectedInst, setSelectedInst] = useState<{ id: string; name: string; coords: [number, number] } | null>(null);
+  const [arcs, setArcs] = useState<Arc[]>([]);
+  const arcDataRef = useRef<FeatureCollection<LineString>>(EMPTY_LINE_FC);
+
+  useEffect(() => {
+    saveGlobeView({ showArcs });
+  }, [showArcs]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async (): Promise<Arc[]> => {
+      if (selectedInst) {
+        const partners = await getInstitutionCollaborators(selectedInst.id);
+        return partners.map((p) => ({
+          from: selectedInst.coords,
+          to: p.coordinates,
+          paperCount: p.paperCount,
+          label: p.name,
+        }));
+      }
+      if (!showArcs) return [];
+      const pairs = await getCountryCollaborations();
+      return pairs.map((p) => ({
+        from: p.from,
+        to: p.to,
+        paperCount: p.paperCount,
+        label: `${countryName(p.a)} – ${countryName(p.b)}`,
+      }));
+    };
+    load()
+      .then((next) => {
+        if (!cancelled) setArcs(next);
+      })
+      .catch((err) => console.error("[MapGlobe] collaboration arcs fetch error", err));
+    return () => {
+      cancelled = true;
+    };
+  }, [showArcs, selectedInst]);
+
+  useEffect(() => {
+    arcDataRef.current = arcsToGeoJson(arcs);
+    const map = mapRef.current;
+    if (map?.isStyleLoaded()) ensureArcLayer(map, themeRef.current, arcDataRef.current);
+  }, [arcs]);
+
+  const arcsLabel = selectedInst
+    ? arcs.length
+      ? `shared papers: ${selectedInst.name} and its top ${arcs.length} partner institutions`
+      : `${selectedInst.name}: no co-authoring institutions on the map`
+    : showArcs && arcs.length
+      ? `shared papers between countries (top ${arcs.length})`
+      : null;
+
+  // Paper count per country for the 2D choropleth; fetched once (whole dataset, not per view).
+  const [countryCounts, setCountryCounts] = useState<CountryWorkCount[] | null>(null);
+  const countryCountsRef = useRef(countryCounts);
+  countryCountsRef.current = countryCounts;
+
+  useEffect(() => {
+    if (compact) return;
+    getInstitutionsByCountry()
+      .then(setCountryCounts)
+      .catch((err) => console.error("[MapGlobe] country counts fetch error", err));
+  }, [compact]);
 
   const [isFullscreen, setIsFullscreen] = useState(false);
   const fetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -522,8 +706,11 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     const applyAll = () => {
       map.setProjection({ type: isGlobeRef.current ? "globe" : "mercator" });
       ensureLayers(map);
+      ensureArcLayer(map, themeRef.current, arcDataRef.current);
       syncInstitutionLayers(map, isGlobeRef.current, showInstitutionsRef.current);
       emphasizeCountryBorders(map, themeRef.current);
+      recolorLightBase(map, themeRef.current);
+      syncCountryLayer(map, countryCountsRef.current, themeRef.current, isGlobeRef.current);
       scheduleFetch(map);
     };
 
@@ -569,8 +756,16 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
 
     map.on("click", (e: maplibregl.MapMouseEvent) => {
       const f = institutionAt(e.point);
-      if (!f) return;
+      if (!f) {
+        setSelectedInst(null);
+        return;
+      }
       const p = f.properties as Record<string, unknown>;
+      setSelectedInst({
+        id: String(p.id ?? f.id ?? p.name),
+        name: String(p.name ?? ""),
+        coords: (f.geometry as Point).coordinates as [number, number],
+      });
       onInstClickRef.current?.({
         id:            String(p.id ?? f.id ?? p.name),
         name:          String(p.name ?? ""),
@@ -606,7 +801,14 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     if (!map || !map.isStyleLoaded()) return;
     map.setProjection({ type: isGlobe ? "globe" : "mercator" });
     syncInstitutionLayers(map, isGlobe, showInstitutionsRef.current);
+    syncCountryLayer(map, countryCountsRef.current, themeRef.current, isGlobe);
   }, [isGlobe]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    syncCountryLayer(map, countryCounts, themeRef.current, isGlobeRef.current);
+  }, [countryCounts]);
 
   useEffect(() => {
     saveGlobeView({ showInstitutions });
@@ -741,11 +943,29 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       >
         {showInstitutions ? <BsEye size={14} /> : <BsEyeSlash size={14} />}
       </button>
+      {!compact && (
+        <button
+          className={showArcs ? "globeBtn globeArcsToggleBtn globeArcsToggleBtnOn" : "globeBtn globeArcsToggleBtn"}
+          onClick={() => setShowArcs((s) => !s)}
+          title={showArcs ? "Hide country collaborations" : "Show country collaborations"}
+          aria-pressed={showArcs}
+        >
+          <LuWaypoints size={14} />
+        </button>
+      )}
       {showInstitutions && institutionsFailed && (
         <GlobeFetchNotice onRetry={retryInstitutions} retrying={isRetrying} />
       )}
-      {!compact && showInstitutions && (
-        <InstitutionLegend isGlobe={isGlobe} maxAuthors={legendStats.maxAuthors} maxWorks={legendStats.maxWorks} />
+      {!compact && (showInstitutions || !isGlobe || arcsLabel) && (
+        <InstitutionLegend
+          isGlobe={isGlobe}
+          showInstitutions={showInstitutions}
+          maxAuthors={legendStats.maxAuthors}
+          maxWorks={legendStats.maxWorks}
+          maxCountryWorks={countryCounts?.reduce((m, c) => Math.max(m, c.workCount), 0) ?? 0}
+          theme={theme}
+          arcsLabel={arcsLabel}
+        />
       )}
     </div>
   );

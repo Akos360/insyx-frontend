@@ -1,62 +1,101 @@
 .accountPage {
-  min-height: calc(100vh - 64px);
-  padding: 28px;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 32px 28px 48px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  max-width: 640px;
+  gap: 24px;
 }
 
-.accountHeader {
-  margin-bottom: 4px;
+/* ─── Header: avatar, name, email ─────────────────────────────────────── */
+
+.accountHero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
 }
 
-.accountEyebrow {
-  margin: 0 0 8px;
-  color: var(--text-3);
-  font-size: 0.78rem;
+.accountPhoto {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 22px;
   font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+}
+
+.accountHeroText {
+  flex: 1;
+  min-width: 0;
 }
 
 .accountTitle {
   margin: 0;
-  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
   color: var(--text);
+  font-size: 1.5rem;
+  line-height: 1.2;
 }
 
-.accountForm {
+.accountHeroMeta {
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 0.92rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ─── Sections: title + help on the left, form on the right ───────────── */
+
+.accountSection {
+  display: grid;
+  grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
+  gap: 32px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.accountSectionIntro h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.accountSectionIntro h2 svg {
+  color: var(--accent-text);
+}
+
+.accountSectionIntro p {
+  margin: 8px 0 0;
+  color: var(--text-2);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.accountSectionBody {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 20px;
 }
 
-.accountPhotoRow {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.accountPhoto {
-  width: 56px;
-  height: 56px;
-  min-width: 56px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-  font-weight: 700;
-}
-
-.accountPhotoHelp {
-  margin: 0;
-  font-size: 12.5px;
-  color: var(--text-3);
+.accountGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
 }
 
 .accountField {
@@ -65,27 +104,48 @@
   gap: 6px;
 }
 
+.accountFieldWide {
+  grid-column: 1 / -1;
+}
+
 .accountFieldLabel {
+  color: var(--text);
   font-size: 13px;
   font-weight: 600;
-  color: var(--text);
+}
+
+.accountError,
+.accountSuccess {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.88rem;
 }
 
 .accountError {
-  margin: 0;
+  background: var(--danger-soft);
   color: var(--danger);
-  font-size: 0.85rem;
 }
 
 .accountSuccess {
-  margin: 0;
+  background: var(--accent-soft);
   color: var(--accent-text);
-  font-size: 0.85rem;
 }
 
 .accountFormFooter {
   display: flex;
   justify-content: flex-end;
+  padding-top: 4px;
+}
+
+/* ─── Danger zone ─────────────────────────────────────────────────────── */
+
+.accountDanger {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+}
+
+.accountDanger .accountSectionIntro h2 svg {
+  color: var(--danger);
 }
 
 .accountActionRow {
@@ -93,24 +153,45 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.accountActionRow:last-child {
+  border-bottom: 0;
 }
 
 .accountActionTitle {
   margin: 0;
+  color: var(--text);
   font-size: 14px;
   font-weight: 600;
-  color: var(--text);
 }
 
 .accountActionHelp {
   margin: 4px 0 0;
+  color: var(--text-2);
   font-size: 12.5px;
-  color: var(--text-3);
+}
+
+@media (max-width: 1024px) {
+  .accountSection {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
 }
 
 @media (max-width: 640px) {
   .accountPage {
-    padding: 16px;
+    padding: 16px 16px 32px;
+  }
+
+  .accountHero {
+    flex-wrap: wrap;
+  }
+
+  .accountGrid {
+    grid-template-columns: 1fr;
   }
 
   .accountActionRow {
@@ -118,4 +199,16 @@
     align-items: flex-start;
     gap: 10px;
   }
+}
+
+.accountDeleteForm {
+  display: grid;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.accountDeleteActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }

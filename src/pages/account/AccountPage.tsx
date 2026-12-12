@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LuUser } from "react-icons/lu";
+import { LuKeyRound, LuLogOut, LuTriangleAlert, LuUser } from "react-icons/lu";
+import PasswordInput from "../../components/common/PasswordInput";
 import { useAuth } from "../../auth/useAuth";
 import "./account.css";
 
@@ -20,7 +21,11 @@ function extractErrorMessage(err: unknown): string {
 
 export default function AccountPage() {
   const navigate = useNavigate();
-  const { user, logout, updateProfile } = useAuth();
+  const { user, logout, logoutAll, deleteAccount, updateProfile } = useAuth();
+  const [dangerError, setDangerError] = useState<string | null>(null);
+  const [dangerBusy, setDangerBusy] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
 
   const [name, setName] = useState(user?.name ?? "");
   const [email, setEmail] = useState(user?.email ?? "");
@@ -83,107 +88,125 @@ export default function AccountPage() {
     navigate("/", { replace: true });
   }
 
+  async function runDanger(action: () => Promise<void>) {
+    setDangerError(null);
+    setDangerBusy(true);
+    try {
+      await action();
+      navigate("/", { replace: true });
+    } catch (err) {
+      setDangerError(extractErrorMessage(err));
+      setDangerBusy(false);
+    }
+  }
+
+  function handleDelete(e: React.FormEvent) {
+    e.preventDefault();
+    void runDanger(() => deleteAccount(deleteConfirm));
+  }
+
   if (!user) return null;
 
   return (
     <main className="accountPage">
-      <div className="accountHeader">
-        <p className="accountEyebrow">Account</p>
-        <h1 className="accountTitle">Profile</h1>
-      </div>
-
-      <section className="uiCard accountCard">
-        <div className="uiCardHead">
-          <div className="uiCardTitle">
-            <LuUser aria-hidden="true" />
-            <span>Personal details</span>
-          </div>
+      <header className="accountHero">
+        <span className="accountPhoto" aria-hidden="true">{initialsFor(user.name, user.email)}</span>
+        <div className="accountHeroText">
+          <h1 className="accountTitle">{user.name?.trim() || "Your profile"}</h1>
+          <p className="accountHeroMeta">
+            {user.email}
+            {user.affiliation ? <> · {user.affiliation}</> : null}
+          </p>
         </div>
-        <form className="accountForm" onSubmit={handleDetailsSubmit}>
-          <div className="accountPhotoRow">
-            <span className="accountPhoto">{initialsFor(user.name, user.email)}</span>
-            <p className="accountPhotoHelp">Photo uploads aren't supported yet — your initials are shown instead.</p>
+        <button type="button" className="uiBtn uiBtnSecondary" onClick={handleLogout}>
+          <LuLogOut aria-hidden="true" />
+          Log out
+        </button>
+      </header>
+
+      <section className="accountSection">
+        <div className="accountSectionIntro">
+          <h2><LuUser aria-hidden="true" /> Personal details</h2>
+          <p>How you appear in Insyx, and the address used for login and emails.</p>
+        </div>
+        <form className="accountSectionBody" onSubmit={handleDetailsSubmit}>
+          <div className="accountGrid">
+            <label className="accountField">
+              <span className="accountFieldLabel">Name</span>
+              <input className="uiInput" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" />
+            </label>
+            <label className="accountField">
+              <span className="accountFieldLabel">Affiliation</span>
+              <input
+                className="uiInput"
+                value={affiliation}
+                onChange={(event) => setAffiliation(event.target.value)}
+                placeholder="University or organization"
+                autoComplete="organization"
+              />
+            </label>
+            <label className="accountField accountFieldWide">
+              <span className="accountFieldLabel">Email</span>
+              <input
+                className="uiInput"
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                autoComplete="email"
+              />
+            </label>
           </div>
 
-          <label className="accountField">
-            <span className="accountFieldLabel">Name</span>
-            <input className="uiInput" value={name} onChange={(event) => setName(event.target.value)} />
-          </label>
-
-          <label className="accountField">
-            <span className="accountFieldLabel">Email</span>
-            <input
-              className="uiInput"
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-
-          <label className="accountField">
-            <span className="accountFieldLabel">Affiliation</span>
-            <input
-              className="uiInput"
-              value={affiliation}
-              onChange={(event) => setAffiliation(event.target.value)}
-              placeholder="University or organization"
-            />
-          </label>
-
-          {detailsError ? <p className="accountError">{detailsError}</p> : null}
-          {detailsSuccess ? <p className="accountSuccess">{detailsSuccess}</p> : null}
+          {detailsError ? <p className="accountError" role="alert">{detailsError}</p> : null}
+          {detailsSuccess ? <p className="accountSuccess" role="status">{detailsSuccess}</p> : null}
 
           <div className="accountFormFooter">
             <button type="submit" className="uiBtn uiBtnPrimary" disabled={detailsSubmitting}>
-              {detailsSubmitting ? "Saving…" : "Save"}
+              {detailsSubmitting ? "Saving…" : "Save changes"}
             </button>
           </div>
         </form>
       </section>
 
-      <section className="uiCard accountCard">
-        <div className="uiCardHead">
-          <div className="uiCardTitle">
-            <span>Password</span>
-          </div>
+      <section className="accountSection">
+        <div className="accountSectionIntro">
+          <h2><LuKeyRound aria-hidden="true" /> Password</h2>
+          <p>Enter your current password, then the new one twice. At least 10 characters.</p>
         </div>
-        <form className="accountForm" onSubmit={handlePasswordSubmit}>
-          <label className="accountField">
-            <span className="accountFieldLabel">Current password</span>
-            <input
-              className="uiInput"
-              type="password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              autoComplete="current-password"
-            />
-          </label>
+        <form className="accountSectionBody" onSubmit={handlePasswordSubmit}>
+          <div className="accountGrid">
+            <label className="accountField accountFieldWide">
+              <span className="accountFieldLabel">Current password</span>
+              <PasswordInput
+                className="uiInput"
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
+              />
+            </label>
+            <label className="accountField">
+              <span className="accountFieldLabel">New password</span>
+              <PasswordInput
+                className="uiInput"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                minLength={10}
+                autoComplete="new-password"
+              />
+            </label>
+            <label className="accountField">
+              <span className="accountFieldLabel">Confirm new password</span>
+              <PasswordInput
+                className="uiInput"
+                value={confirmNewPassword}
+                onChange={(event) => setConfirmNewPassword(event.target.value)}
+                autoComplete="new-password"
+              />
+            </label>
+          </div>
 
-          <label className="accountField">
-            <span className="accountFieldLabel">New password</span>
-            <input
-              className="uiInput"
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              minLength={10}
-              autoComplete="new-password"
-            />
-          </label>
-
-          <label className="accountField">
-            <span className="accountFieldLabel">Confirm new password</span>
-            <input
-              className="uiInput"
-              type="password"
-              value={confirmNewPassword}
-              onChange={(event) => setConfirmNewPassword(event.target.value)}
-              autoComplete="new-password"
-            />
-          </label>
-
-          {passwordError ? <p className="accountError">{passwordError}</p> : null}
-          {passwordSuccess ? <p className="accountSuccess">{passwordSuccess}</p> : null}
+          {passwordError ? <p className="accountError" role="alert">{passwordError}</p> : null}
+          {passwordSuccess ? <p className="accountSuccess" role="status">{passwordSuccess}</p> : null}
 
           <div className="accountFormFooter">
             <button type="submit" className="uiBtn uiBtnPrimary" disabled={passwordSubmitting || !newPassword}>
@@ -193,42 +216,69 @@ export default function AccountPage() {
         </form>
       </section>
 
-      <section className="uiCard accountCard">
-        <div className="uiCardHead">
-          <div className="uiCardTitle">
-            <span>Sessions and account</span>
-          </div>
+      <section className="accountSection accountDanger">
+        <div className="accountSectionIntro">
+          <h2><LuTriangleAlert aria-hidden="true" /> Danger zone</h2>
+          <p>Actions that affect every session or remove your data.</p>
         </div>
-        <div className="accountForm">
-          <div className="accountActionRow">
-            <div>
-              <p className="accountActionTitle">Log out</p>
-              <p className="accountActionHelp">End your session on this device.</p>
-            </div>
-            <button type="button" className="uiBtn uiBtnSecondary" onClick={handleLogout}>
-              Log out
-            </button>
-          </div>
-
+        <div className="accountSectionBody">
           <div className="accountActionRow">
             <div>
               <p className="accountActionTitle">Log out of all devices</p>
-              <p className="accountActionHelp">Coming soon — needs session tracking on the backend.</p>
+              <p className="accountActionHelp">Signs out every browser and device, including this one.</p>
             </div>
-            <button type="button" className="uiBtn uiBtnSecondary" disabled>
+            <button
+              type="button"
+              className="uiBtn uiBtnSecondary"
+              disabled={dangerBusy}
+              onClick={() => void runDanger(logoutAll)}
+            >
               Log out everywhere
             </button>
           </div>
-
           <div className="accountActionRow">
             <div>
               <p className="accountActionTitle">Delete account</p>
-              <p className="accountActionHelp">Coming soon — permanently deletes your account and data.</p>
+              <p className="accountActionHelp">Permanently deletes your account and all your research. This cannot be undone.</p>
             </div>
-            <button type="button" className="uiBtn uiBtnDanger" disabled>
-              Delete account
-            </button>
+            {deleteOpen ? null : (
+              <button type="button" className="uiBtn uiBtnDanger" onClick={() => setDeleteOpen(true)}>
+                Delete account
+              </button>
+            )}
           </div>
+          {deleteOpen ? (
+            <form className="accountDeleteForm" onSubmit={handleDelete}>
+              <label className="accountField">
+                <span className="accountFieldLabel">Type your password to confirm (Google-only accounts: your email)</span>
+                <PasswordInput
+                  className="uiInput"
+                  value={deleteConfirm}
+                  onChange={(e) => setDeleteConfirm(e.target.value)}
+                  autoComplete="current-password"
+                  autoFocus
+                  required
+                />
+              </label>
+              <div className="accountDeleteActions">
+                <button
+                  type="button"
+                  className="uiBtn uiBtnSecondary"
+                  onClick={() => {
+                    setDeleteOpen(false);
+                    setDeleteConfirm("");
+                    setDangerError(null);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="uiBtn uiBtnDanger" disabled={dangerBusy || !deleteConfirm}>
+                  Delete permanently
+                </button>
+              </div>
+            </form>
+          ) : null}
+          {dangerError ? <p className="accountError" role="alert">{dangerError}</p> : null}
         </div>
       </section>
     </main>

@@ -19,6 +19,8 @@ export const CHART_LIST: ChartMeta[] = [
   { id: 'citations-per-paper-by-year', title: 'Citations per Paper by Year' },
   { id: 'citations-per-paper-by-type', title: 'Citations per Paper by Type' },
   { id: 'oa-share-by-year',   title: 'Open Access Share by Year' },
+  { id: 'papers-by-country',  title: 'Papers by Country' },
+  { id: 'citations-per-paper-by-country', title: 'Citations per Paper by Country' },
   // Field currently has only one value in this corpus — grouped by
   // publication type instead, which actually varies. Swap back to field
   // once the corpus covers more than one field (see WorksService.typePeriodStats).

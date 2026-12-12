@@ -401,7 +401,7 @@ export default function PaperPage() {
               <div className="paperCardHeadActions">
                 {coAuthors.length > 1 && (
                   <select
-                    className="authorsSort"
+                    className="uiSelectSm"
                     value={authorSort}
                     onChange={(e) => setAuthorSort(e.target.value as typeof authorSort)}
                   >

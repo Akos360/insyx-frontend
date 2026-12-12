@@ -52,6 +52,16 @@ export async function logout(): Promise<void> {
   await api.post("/auth/logout");
 }
 
+/** Revokes every refresh token of the user, so all devices are signed out. */
+export async function logoutAll(): Promise<void> {
+  await api.post("/auth/logout-all");
+}
+
+/** Permanently deletes the account; `confirmation` is the password, or the email for Google-only accounts. */
+export async function deleteAccount(confirmation: string): Promise<void> {
+  await api.delete("/users/me", { data: { password: confirmation, email: confirmation } });
+}
+
 export async function me(): Promise<AuthUser> {
   const { data } = await api.get<AuthUser>("/auth/me");
   return data;

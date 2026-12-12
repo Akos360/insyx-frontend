@@ -48,16 +48,6 @@
 }
 .authorsSearch:focus { outline: none; border-color: var(--app-accent, #6aaccc); }
 
-.authorsSort {
-  padding: 6px 10px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
-  background: var(--app-surface);
-  color: var(--app-text);
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-
 .authorsStatus {
   color: var(--app-text-muted);
   font-size: 0.85rem;
@@ -156,140 +146,151 @@
 /* ── Single author page ──────────────────────────────────────────────────── */
 
 .authorPage {
-  padding: 20px 28px 40px;
-  max-width: 960px;
-  margin: 0 auto;
+  padding: 24px 28px 40px;
+  max-width: 1100px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 18px;
 }
 
 .authorStatus {
-  color: var(--app-text-muted);
-  font-size: 0.85rem;
+  color: var(--text-3);
+  font-size: 13px;
   padding: 24px 0;
 }
 
-/* header */
+/* header — mirrors the paper page header */
 .authorHeader {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
+  align-items: center;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .authorHeaderMain {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
+/* Emoji flags render as two letters on Windows — keep them tag-sized. */
 .authorFlag {
-  font-size: 2.4rem;
+  font-size: 1.1rem;
   line-height: 1;
 }
 
 .authorName {
-  font-size: 1.4rem;
-  font-weight: 700;
-  color: var(--app-text);
   margin: 0 0 4px;
+  font-size: clamp(1.4rem, 2.6vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text);
 }
 
 .authorInstitution {
-  font-size: 0.88rem;
-  color: var(--app-text-muted);
   margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
 }
 
 .authorCountry {
-  font-size: 0.78rem;
-  color: var(--app-text-muted);
   margin: 2px 0 0;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  font-size: 12px;
+  color: var(--text-3);
 }
 
 .authorOrcid {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
-  border: 1px solid #a6ce39;
-  border-radius: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--panel);
   text-decoration: none;
-  font-size: 0.78rem;
-  color: var(--app-text-muted);
-  transition: background 120ms ease;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--text-2);
   white-space: nowrap;
 }
-.authorOrcid:hover { background: rgba(166, 206, 57, 0.12); }
+.authorOrcid:hover { border-color: var(--primary); color: var(--text); }
 
 .authorOrcidId {
-  font-size: 0.65rem;
-  font-weight: 700;
-  background: #a6ce39;
-  color: #fff;
-  padding: 1px 5px;
-  border-radius: 3px;
-  letter-spacing: 0.04em;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-text);
 }
 
-/* stats */
+/* stats — same strip as .paperStatsRow */
 .authorStats {
   display: flex;
-  gap: 28px;
-  padding: 14px 18px;
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
-  background: var(--app-surface);
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .authorStat {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .authorStatValue {
-  font-size: 1.3rem;
+  font-family: var(--font-mono);
+  font-size: 15px;
   font-weight: 700;
-  color: var(--app-text);
+  color: var(--text);
 }
 
 .authorStatLabel {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--app-text-muted);
+  font-size: 13px;
+  color: var(--text-3);
 }
 
 /* fields */
 .authorFieldRow {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
 }
 
 .authorFieldTag {
-  font-size: 0.74rem;
-  padding: 3px 10px;
-  border-radius: 20px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-muted);
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
-/* section */
-.authorSection { display: flex; flex-direction: column; gap: 8px; }
+/* section — a .uiCard */
+.authorSection,
+.authorChartBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
 
 .authorSectionTitle {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--app-text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
 }
 
 .authorSectionHead {
@@ -307,50 +308,46 @@
 }
 
 .authorInstitutionTag {
-  font-size: 0.78rem;
+  font-size: 12.5px;
   padding: 4px 10px;
-  border-radius: 6px;
-  background: var(--app-surface);
-  border: 1px solid var(--app-border);
-  color: var(--app-text);
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
 }
 
-/* body layout */
+/* body layout — same grid as .paperLayout */
 .authorBody {
   display: grid;
-  grid-template-columns: 1fr 340px;
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
   align-items: start;
 }
 
-/* papers list */
+/* papers list — divider rows inside the card, like the paper page's lists */
 .authorPaperList {
   display: flex;
   flex-direction: column;
-  gap: 6px;
 }
 
 .authorLoadMoreBtn {
   align-self: center;
-  margin-top: 10px;
 }
 
 .authorPaperItem {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 12px 14px;
-  border: 1px solid var(--app-border);
+  padding: 12px 8px;
+  margin: 0 -8px;
+  border-bottom: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--app-surface);
   text-decoration: none;
-  color: var(--app-text);
-  transition: border-color 140ms ease, background 140ms ease;
+  color: var(--text);
+  transition: background 120ms ease;
 }
-.authorPaperItem:hover {
-  border-color: var(--app-accent, #6aaccc);
-  background: var(--app-surface-soft);
-}
+.authorPaperItem:last-child { border-bottom: none; }
+.authorPaperItem:hover { background: var(--panel-2); }
 
 .authorPaperMeta {
   display: flex;
@@ -359,32 +356,32 @@
 }
 
 .authorPaperYear {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--app-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
 }
 
 .authorPaperField {
-  font-size: 0.7rem;
-  padding: 1px 7px;
-  border-radius: 10px;
-  background: var(--app-bg);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-muted);
+  font-size: 11.5px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--panel-2);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
 }
 
 .authorPaperOa {
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: #2d7a4a;
-  color: #fff;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
 }
 
 .authorPaperTitle {
-  font-size: 0.88rem;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
 }
@@ -393,13 +390,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.75rem;
-  color: var(--app-text-muted);
+  font-size: 12.5px;
+  color: var(--text-3);
 }
 
 .authorPaperCites {
   font-weight: 600;
-  color: var(--app-text-muted);
+  color: var(--text-3);
 }
 
 /* charts */
@@ -407,16 +404,6 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.authorChartBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 8px;
-  background: var(--app-surface);
 }
 
 .searchPagination {

@@ -27,6 +27,13 @@ export interface TypeStat {
   avg_citations: number;
 }
 
+export interface CountryStat {
+  country_code: string;
+  paper_count: number;
+  avg_citations: number;
+  total_citations: number;
+}
+
 export interface ApcStat {
   source_name: string;
   paper_count: number;
@@ -66,6 +73,7 @@ export interface ChartStatsData {
   byYear: YearStat[];
   byField: FieldStat[];
   byType: TypeStat[];
+  byCountry: CountryStat[];
   scatter: ScatterPoint[];
   oaByYear: OaYearStat[];
   typePeriod: TypePeriodStat[];
@@ -206,7 +214,7 @@ function yearVsCitations(scatter: ScatterPoint[], ct: ThemeColors): object {
       symbolSize: (d: number[]) => Math.max(6, Math.sqrt(d[1] / 400)),
       itemStyle: { color: ct.colors[2], opacity: 0.85 },
     }],
-    tooltip: { formatter: (p: any) => `${p.data[2]}<br/>${p.data[0]} · ${Number(p.data[1]).toLocaleString()} citations` },
+    tooltip: { formatter: (p: { data: [number, number, string] }) => `${p.data[2]}<br/>${p.data[0]} · ${Number(p.data[1]).toLocaleString()} citations` },
   };
 }
 
@@ -278,11 +286,49 @@ function oaShareByYear(oaByYear: OaYearStat[], ct: ThemeColors): object {
 // Types with very few papers give a noisy average (one highly cited dataset
 // would top the chart), so only types with enough papers are ranked.
 export const MIN_PAPERS_FOR_RATE = 10;
+// Higher for countries: a country with a handful of papers ranks on one or two highly cited ones.
+export const MIN_PAPERS_FOR_COUNTRY_RATE = 30;
 
 function citationsPerPaperByType(byType: TypeStat[], ct: ThemeColors): object {
-  const rows = byType
-    .filter((t) => Number(t.paper_count) >= MIN_PAPERS_FOR_RATE)
-    .map((t) => ({ label: t.type, value: Math.round(Number(t.avg_citations) * 10) / 10, papers: Number(t.paper_count) }))
+  return citationsPerPaperByCategory(byType.map((t) => ({ ...t, label: t.type })), 'Type', ct, MIN_PAPERS_FOR_RATE);
+}
+
+// Country names in the reader's language, from the ISO code ("US" -> "United States").
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+export function countryName(code: string): string {
+  try {
+    return countryNames.of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
+function papersByCountry(byCountry: CountryStat[], ct: ThemeColors): object {
+  return categoryPaperCountBar(
+    byCountry.map((c) => ({ label: countryName(c.country_code), paper_count: Number(c.paper_count) })),
+    'Country',
+    ct,
+  );
+}
+
+function citationsPerPaperByCountry(byCountry: CountryStat[], ct: ThemeColors): object {
+  return citationsPerPaperByCategory(
+    byCountry.map((c) => ({ ...c, label: countryName(c.country_code) })),
+    'Country',
+    ct,
+    MIN_PAPERS_FOR_COUNTRY_RATE,
+  );
+}
+
+function citationsPerPaperByCategory(
+  categories: { label: string; paper_count: number; avg_citations: number }[],
+  xAxisName: string,
+  ct: ThemeColors,
+  minPapers: number,
+): object {
+  const rows = categories
+    .filter((t) => Number(t.paper_count) >= minPapers)
+    .map((t) => ({ label: t.label, value: Math.round(Number(t.avg_citations) * 10) / 10, papers: Number(t.paper_count) }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 12);
   const ax = axisBase(ct);
@@ -292,7 +338,7 @@ function citationsPerPaperByType(byType: TypeStat[], ct: ThemeColors): object {
     grid: { left: 52, right: 28, top: 40, bottom: 64 },
     xAxis: {
       type: 'category',
-      name: 'Type',
+      name: xAxisName,
       data: rows.map((r) => r.label),
       ...ax,
       ...ns,
@@ -309,7 +355,7 @@ function citationsPerPaperByType(byType: TypeStat[], ct: ThemeColors): object {
     }],
     tooltip: {
       trigger: 'axis',
-      formatter: (params: any) => {
+      formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => {
         const r = rows[(Array.isArray(params) ? params[0] : params).dataIndex];
         return `${r.label}<br/>${r.value} citations per paper · ${r.papers.toLocaleString()} papers`;
       },
@@ -438,7 +484,7 @@ function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
     }],
     tooltip: {
       trigger: 'axis',
-      formatter: (params: any) => {
+      formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => {
         const p = Array.isArray(params) ? params[0] : params;
         const r = sorted[p.dataIndex];
         return `${r.source_name}<br/>$${Math.round(r.avg_apc).toLocaleString()} avg APC · ${r.oa_pct}% open access · ${r.paper_count} papers`;
@@ -477,7 +523,7 @@ function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
     ],
     tooltip: {
       trigger: 'axis',
-      formatter: (params: any) => {
+      formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => {
         const p = Array.isArray(params) ? params[0] : params;
         const r = sorted[p.dataIndex];
         return `APC ${r.band}<br/>median ${r.median_citations} · mean ${r.avg_citations.toFixed(1)} citations · ${r.paper_count.toLocaleString()} papers`;
@@ -485,6 +531,9 @@ function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
     },
   };
 }
+
+/** The part of ECharts' axis-tooltip callback params these formatters read. */
+type AxisTooltipParam = { dataIndex: number };
 
 export function buildChartOption(
   chartId: string,
@@ -504,6 +553,8 @@ export function buildChartOption(
     case 'citations-by-apc':  return citationsByApcBand(data.apcCitations, ct);
     case 'citations-per-paper-by-year': return citationsPerPaperByYear(data.byYear, ct);
     case 'citations-per-paper-by-type': return citationsPerPaperByType(data.byType, ct);
+    case 'papers-by-country': return papersByCountry(data.byCountry, ct);
+    case 'citations-per-paper-by-country': return citationsPerPaperByCountry(data.byCountry, ct);
     case 'oa-share-by-year':  return oaShareByYear(data.oaByYear, ct);
     default:                  return papersByField(data.byField, ct);
   }
@@ -531,6 +582,9 @@ export function chartCoverage(chartId: string, data: ChartStatsData): string {
   switch (chartId) {
     case 'citations-by-apc':  return `${sum(data.apcCitations).toLocaleString()} papers with APC data`;
     case 'apc-by-publisher':  return `${sum(data.apc).toLocaleString()} papers from the publishers shown`;
+    case 'papers-by-country':
+    case 'citations-per-paper-by-country':
+      return `${sum(data.byYear).toLocaleString()} papers (a paper counts for every country of its authors' institutions)`;
     case 'year-vs-citations': return `random sample of ${data.scatter.length.toLocaleString()} papers`;
     default:                  return `${sum(data.byYear).toLocaleString()} papers`;
   }

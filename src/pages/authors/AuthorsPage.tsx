@@ -13,6 +13,9 @@ import Highlight from '../../components/common/Highlight';
 import SortableTh from '../../components/common/SortableTh';
 import Pagination from '../../components/common/Pagination';
 import ErrorState from '../../components/common/ErrorState';
+import SelectionCheckbox from '../../components/common/SelectionCheckbox';
+import { useRowSelection } from '../../components/common/useRowSelection';
+import AddToResearchButton from '../../components/research/AddToResearchButton';
 import '../search/search-page.css';
 
 type SortKey = 'displayName' | 'worksCount' | 'citedByCount' | 'country' | 'hIndex';
@@ -37,6 +40,7 @@ function AuthorSkeletonRows() {
     <>
       {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
         <tr key={i} className="searchTr searchTrSkeleton">
+          <td className="searchTd searchTdCheck" />
           <td className="searchTd searchColCompact searchTdCountrySep"><div className="uiSkel" style={{ height: 12, width: 28 }} /></td>
           <td className="searchTd searchTdTitle">
             <div className="authorsNameCell">
@@ -141,6 +145,9 @@ export default function AuthorsPage() {
     placeholderData: (prev) => prev,
   });
   const items = data?.items ?? [];
+  const selection = useRowSelection();
+  const pageRows = items.map((a) => ({ id: a.author_id, label: humanizeAuthors(a.display_name) || a.author_id }));
+  const pageSelected = pageRows.filter((r) => selection.selected.has(r.id)).length;
   const total = data?.total ?? 0;
 
   function handleSort(key: SortKey, shiftKey: boolean) {
@@ -264,6 +271,21 @@ export default function AuthorsPage() {
         )}
       </div>
 
+      {selection.selected.size > 0 && (
+        <div className="searchSelectionBar">
+          <span className="searchSelectionCount">
+            {selection.selected.size} author{selection.selected.size !== 1 ? "s" : ""} selected
+          </span>
+          <AddToResearchButton
+            key={[...selection.selected.keys()].join(",")}
+            items={[...selection.selected].map(([refId, label]) => ({ kind: "author", refId, label }))}
+          />
+          <button type="button" className="uiBtn uiBtnGhost" onClick={selection.clear}>
+            Clear
+          </button>
+        </div>
+      )}
+
       <section className="uiCard searchResultsCard">
         <div className="uiCardHead">
           <div className="uiCardTitle">
@@ -302,6 +324,15 @@ export default function AuthorsPage() {
             <table className={'searchTable' + (isPlaceholderData ? ' searchTableStale' : '')}>
               <thead>
                 <tr>
+                  <th className="searchTh searchThCheck">
+                    <SelectionCheckbox
+                      label="Select all authors on this page"
+                      checked={pageRows.length > 0 && pageSelected === pageRows.length}
+                      indeterminate={pageSelected > 0 && pageSelected < pageRows.length}
+                      disabled={loading}
+                      onChange={() => selection.togglePage(pageRows)}
+                    />
+                  </th>
                   <SortableTh className="searchTh searchColCompact searchThCountry searchThCountrySep" sortKey="country" sorts={sorts} onSort={handleSort}>
                     Country
                   </SortableTh>
@@ -326,9 +357,16 @@ export default function AuthorsPage() {
                   items.map((a) => (
                     <tr
                       key={a.author_id}
-                      className="searchTr"
+                      className={`searchTr${selection.selected.has(a.author_id) ? ' searchTrSelected' : ''}`}
                       onClick={() => navigate(`/author/${a.author_id}`)}
                     >
+                      <td className="searchTd searchTdCheck" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheckbox
+                          label={`Select ${humanizeAuthors(a.display_name) || a.author_id}`}
+                          checked={selection.selected.has(a.author_id)}
+                          onChange={() => selection.toggle(a.author_id, humanizeAuthors(a.display_name) || a.author_id)}
+                        />
+                      </td>
                       <td className="searchTd searchColCompact searchTdCountrySep">
                         {a.country_code || '—'}
                       </td>

@@ -14,8 +14,6 @@ React SPA for Insyx — a Science-of-Science Explorer. Allows browsing, searchin
 - `echarts-gl` — 3D charts (bar3D, surface3D, scatter3D)
 - `MapLibre GL JS` — vector tile globe with full zoom quality; 3D institution bars (fill-extrusion) and a 2D country choropleth
 - `world-atlas` + `topojson-client` — low-res country boundary geometry for the 2D choropleth; `i18n-iso-countries` bridges its numeric country IDs to our alpha-2 `country_code`
-- `@shadergradient/react` + `@react-three/fiber` + `three` — animated 3D gradient backdrop on the landing/auth pages (lazy-loaded, only on those pages)
-- `liquid-glass-react` — frosted-glass login/register card effect (login/register page only)
 - `React Icons` (`react-icons/lu`, Lucide set) — icon library for the redesigned app shell/pages
 - `IBM Plex Sans` / `IBM Plex Mono` — UI and tabular-number typefaces, loaded from Google Fonts
 - `Vitest` + `@testing-library/react` — unit tests

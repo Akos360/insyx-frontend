@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- assertions dig into untyped ECharts option JSON */
 import { describe, it, expect } from 'vitest';
 import {
   buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
@@ -17,6 +18,12 @@ const data: ChartStatsData = {
   byField: [
     { field: 'Physics', paper_count: 10, avg_citations: 3 },
     { field: 'Biology', paper_count: 20, avg_citations: 5 },
+  ],
+  byCountry: [
+    { country_code: 'US', paper_count: 30, avg_citations: 12, total_citations: 360 },
+    { country_code: 'SK', paper_count: 40, avg_citations: 4, total_citations: 160 },
+    { country_code: 'CZ', paper_count: 20, avg_citations: 30, total_citations: 600 },
+    { country_code: 'XX', paper_count: 3, avg_citations: 50, total_citations: 150 },
   ],
   byType: [
     { type: 'article', paper_count: 30, avg_citations: 4 },
@@ -74,6 +81,19 @@ describe('buildChartOption', () => {
     const option: any = buildChartOption('citations-per-paper-by-type', withSmall, ct);
     expect(option.xAxis.data).toEqual(['article', 'preprint']);
     expect(option.series[0].data.map((d: any) => d.value)).toEqual([4, 1]);
+  });
+
+  it('papers-by-country: shows country names, most papers first', () => {
+    const option: any = buildChartOption('papers-by-country', data, ct);
+    expect(option.xAxis.data).toEqual(['Slovakia', 'United States', 'Czechia', 'XX']);
+    expect(option.series[0].data.map((d: any) => d.value)).toEqual([40, 30, 20, 3]);
+  });
+
+  it('citations-per-paper-by-country: ranks by rate and drops countries under 30 papers', () => {
+    const option: any = buildChartOption('citations-per-paper-by-country', data, ct);
+    expect(option.xAxis.data).toEqual(['United States', 'Slovakia']);
+    expect(option.xAxis.name).toBe('Country');
+    expect(option.series[0].data.map((d: any) => d.value)).toEqual([12, 4]);
   });
 
   it('papers-by-field: sorts fields by paper_count descending', () => {

@@ -42,6 +42,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(null);
   }, []);
 
+  const logoutAll = useCallback(async () => {
+    await authApi.logoutAll();
+    setUser(null);
+  }, []);
+
+  const deleteAccount = useCallback(async (confirmation: string) => {
+    await authApi.deleteAccount(confirmation);
+    setUser(null);
+  }, []);
+
   const loginWithGoogle = useCallback(async (idToken: string) => {
     const loggedInUser = await authApi.googleLogin(idToken);
     setUser(loggedInUser);
@@ -58,8 +68,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, verifyEmail, logout, loginWithGoogle, resetPassword, updateProfile }),
-    [user, loading, login, register, verifyEmail, logout, loginWithGoogle, resetPassword, updateProfile],
+    () => ({ user, loading, login, register, verifyEmail, logout, logoutAll, deleteAccount, loginWithGoogle, resetPassword, updateProfile }),
+    [user, loading, login, register, verifyEmail, logout, logoutAll, deleteAccount, loginWithGoogle, resetPassword, updateProfile],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

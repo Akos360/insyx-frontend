@@ -14,6 +14,8 @@ function mockAuthValue(overrides: Partial<AuthContextValue>): AuthContextValue {
     login: vi.fn(),
     register: vi.fn(),
     logout: vi.fn(),
+    logoutAll: vi.fn(),
+    deleteAccount: vi.fn(),
     loginWithGoogle: vi.fn(),
     resetPassword: vi.fn(),
     updateProfile: vi.fn(),

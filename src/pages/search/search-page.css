@@ -469,3 +469,42 @@
 .authorsNameCellText {
   min-width: 0;
 }
+
+/* ─── Row selection ───────────────────────────────────────────────────── */
+
+.searchSelectionBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.searchSelectionCount {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.searchThCheck,
+.searchTdCheck {
+  width: 40px;
+  text-align: center;
+  padding: 0 8px;
+}
+
+.searchThCheck input,
+.searchTdCheck input {
+  accent-color: var(--primary);
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+}
+
+.searchTrSelected {
+  background: var(--accent-soft);
+}
