@@ -24,13 +24,13 @@ export type Credentials = {
 
 export type RegisterResult = { verificationRequired: true; email: string };
 
-/** Creates the account; the backend emails a verification link and starts no session yet. */
+// The backend emails a verification link and starts no session yet.
 export async function register(credentials: Credentials): Promise<RegisterResult> {
   const { data } = await api.post<RegisterResult>("/auth/register", credentials);
   return data;
 }
 
-/** Error code the backend returns (403) when a password login hits an unverified email. */
+// 403 error code when a password login hits an unverified email.
 export const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
 
 export async function verifyEmail(token: string): Promise<AuthUser> {
@@ -52,12 +52,12 @@ export async function logout(): Promise<void> {
   await api.post("/auth/logout");
 }
 
-/** Revokes every refresh token of the user, so all devices are signed out. */
+// Revokes every refresh token, so all devices are signed out.
 export async function logoutAll(): Promise<void> {
   await api.post("/auth/logout-all");
 }
 
-/** Permanently deletes the account; `confirmation` is the password, or the email for Google-only accounts. */
+// `confirmation` is the password, or the email for Google-only accounts.
 export async function deleteAccount(confirmation: string): Promise<void> {
   await api.delete("/users/me", { data: { password: confirmation, email: confirmation } });
 }

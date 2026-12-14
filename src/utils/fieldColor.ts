@@ -1,6 +1,4 @@
-// Fixed mapping so the same field always gets the same --c1..--c5 token,
-// consistent across pages (Search, Graph, Paper) — matches the 5 distinct
-// field values this dataset seeds.
+// Fixed so a field gets the same --c1..--c5 token on every page.
 const FIELD_COLORS: Record<string, string> = {
   Genomics: "var(--c1)",
   "Machine Learning": "var(--c2)",

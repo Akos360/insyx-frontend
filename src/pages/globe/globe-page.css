@@ -15,10 +15,8 @@
   border-radius: 0;
 }
 
-/* ─── Panel toggle ────────────────────────────────────────────────────
-   Straddles the panel's left edge (see GlobePanel.css's matching widths:
-   360px / min(300px,90vw) / 100vw) — same numbers .globeMapAreaPanelOpen
-   already uses to shift the globe's own controls out of the panel's way. */
+/* Straddles the panel's left edge: offsets match GlobePanel.css widths
+   (360px / min(300px,90vw) / 100vw), like .globeMapAreaPanelOpen. */
 
 .globePanelToggleWrap {
   position: absolute;
@@ -38,7 +36,6 @@
 }
 
 @container (max-width: 640px) {
-  /* Panel covers the full width here — toggle stays docked at the edge,
-     same as .globeMapAreaPanelOpen .globeBtn does at this breakpoint. */
+  /* Panel covers the full width here, so the toggle stays docked at the edge. */
   .globePanelToggleWrapOpen { right: -13px; }
 }

@@ -25,7 +25,7 @@ function fileSlug(name: string): string {
   return name.replace(/[^A-Za-z0-9 _-]/g, "").trim().replace(/\s+/g, "-").slice(0, 80) || "research";
 }
 
-/** Export (everyone who can read it), freeze and share (owner only). */
+// Export is for everyone who can read it; freeze and share are owner only.
 export default function ResearchToolbar({ research }: { research: ResearchDetail }) {
   const isOwner = research.role === "owner";
   const qc = useQueryClient();

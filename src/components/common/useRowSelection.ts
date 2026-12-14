@@ -1,9 +1,7 @@
 import { useState } from "react";
 
-/**
- * Checkbox selection of table rows, kept across result pages.
- * Stores each row's label too, so the selection can be added to a research without refetching.
- */
+// Checkbox selection of table rows, kept across result pages.
+// Stores labels too, so the selection can be added to a research without refetching.
 export function useRowSelection() {
   const [selected, setSelected] = useState<Map<string, string>>(new Map());
 
@@ -16,7 +14,7 @@ export function useRowSelection() {
     });
   }
 
-  /** Header checkbox: select every row on this page, or unselect them if all already are. */
+  // Header checkbox: select every row on this page, or unselect them if all already are.
   function togglePage(rows: { id: string; label: string }[]) {
     setSelected((prev) => {
       const next = new Map(prev);

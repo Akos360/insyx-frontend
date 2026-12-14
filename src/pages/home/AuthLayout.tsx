@@ -10,8 +10,7 @@ const FEATURES = [
   { icon: LuFolderOpen, text: "Research workspaces you can save and share" },
 ];
 
-// Decorative "citation network": fixed pseudo-random points (same picture on every load),
-// each linked to its three nearest neighbours.
+// Decorative network: seeded points (same picture on every load), each linked to its three nearest neighbours.
 function buildNetwork() {
   let seed = 7;
   const rand = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
@@ -29,7 +28,6 @@ function buildNetwork() {
 }
 const NETWORK = buildNetwork();
 
-/** Shared frame of the public auth pages: brand panel on the left, the page's card on the right. */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <main className="authPage">

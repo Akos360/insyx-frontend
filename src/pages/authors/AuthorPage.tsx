@@ -13,21 +13,17 @@ import { makeThemeColors } from '../../charts/buildChartOption';
 import { useTheme } from '../../theme/useTheme';
 import './author-page.css';
 
-// Matches the backend's own PaginationQueryDto default (see works.service.ts).
+// Matches the backend's PaginationQueryDto default.
 const PAGE_SIZE = 25;
 
 export default function AuthorPage() {
   const { authorId = '' } = useParams<{ authorId: string }>();
   const { theme } = useTheme();
 
-  // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
-  // falsely false during the IndexedDB-restore window (pending but not yet
-  // fetching), which would flash the "not found" state on every hard refresh.
-  // One infinite query: page 0 carries the profile/stats, every page its
-  // slice of papers. "Load more" fetches only the next page, and a
-  // refetch/refocus re-requests the pages already loaded instead of
-  // collapsing the list back to the first one. Own key suffix so a
-  // persisted single-page ['author', id] entry can't be read as pages.
+  // isPending, not isLoading: under PersistQueryClientProvider isLoading is false during the
+  // IndexedDB restore, which would flash "not found" on every hard refresh.
+  // Infinite query: page 0 also carries the profile and stats, and a refetch keeps loaded pages.
+  // Own key suffix so a persisted single-page ['author', id] entry can't be read as pages.
   const {
     data, isPending, isError, refetch, isFetching,
     fetchNextPage, hasNextPage, isFetchingNextPage, isFetchNextPageError,
@@ -44,10 +40,7 @@ export default function AuthorPage() {
   const profile = data?.pages[0];
   const papers = useMemo(() => data?.pages.flatMap((p) => p?.papers ?? []) ?? [], [data]);
 
-  // Citation total, fields, active years, and both charts below are computed
-  // server-side from the author's *entire* paper list (see
-  // WorksService.authorDetail) — `papers` here only ever holds the pages
-  // loaded so far, which would silently under-count/mis-chart otherwise.
+  // Stats and charts come from the server's full paper list; `papers` holds only the loaded pages.
   const { citationsChart, papersYearChart } = useMemo(() => {
     const ct = makeThemeColors(theme === 'dark');
     const ax = {
@@ -134,8 +127,7 @@ export default function AuthorPage() {
       </div>
     </div>
   );
-  // Unknown ids come back as a successful empty response — only that is
-  // "not found"; a failed request may well be for an author that exists.
+  // Unknown ids return an empty success; only that is "not found", a failed request may be for an author that exists.
   if (!profile) return (
     <div className="authorPage">
       {isError ? (

@@ -41,7 +41,6 @@
   overflow: hidden;
 }
 
-/* GraphPreview carousel bar */
 .graphPreviewBar {
   position: absolute;
   top: 0;
@@ -103,9 +102,7 @@
     linear-gradient(145deg, var(--app-surface) 0%, var(--app-surface-soft) 100%);
 }
 
-/* Suspense fallback while MapGlobe's chunk loads — previously had no size
-   rule at all, so it rendered invisibly (zero height) instead of showing
-   anything. */
+/* Suspense fallback while MapGlobe loads; needs a size or it renders at zero height. */
 .exploreCardGlobeFallback {
   position: absolute;
   inset: 0;
@@ -149,10 +146,8 @@
   outline-offset: 2px;
 }
 
-/* @container reacts to .appShellContent's actual width, not the raw window
-   — see app-shell.css. Collapses earlier than a typical mobile breakpoint
-   since each cell embeds a live chart/map/table preview that gets illegibly
-   squished in a cramped 2x2 grid. */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css).
+   Collapses early: live previews get illegible in a cramped 2x2 grid. */
 @container (max-width: 1024px) {
   .exploreGrid {
     min-height: auto;

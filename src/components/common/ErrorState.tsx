@@ -1,9 +1,6 @@
 import "./ErrorState.css";
 
-/**
- * Shown when loading data failed (network, server, timeout) — never reuse a
- * "not found" message for this, since the item may well exist.
- */
+// For failed loads only; never show "not found" here, since the item may exist.
 export default function ErrorState({
   message = "Couldn't load the data.",
   onRetry,

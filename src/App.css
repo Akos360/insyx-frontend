@@ -1,27 +1,9 @@
-/*
- * Shared responsive breakpoints (documented convention, not literal CSS
- * variables — custom properties can't be substituted into @media/@container
- * conditions without a build step). Use these two exact pixel values
- * consistently across page CSS files instead of ad hoc ones:
- *   1024px — "half-screen / tablet" tier: multi-column layouts collapse to
- *            one column, secondary panels/sidebars shrink.
- *   640px  — "phone" tier: full single-column stack, compact spacing.
- * Prefer @container over @media for anything nested inside .appShellContent
- * (see app-shell.css) — it reacts to the actual space left after the app
- * sidebar, not the raw window width.
- */
+/* Breakpoints are a convention, since custom properties can't be used in @media/@container conditions. */
+/* 1024px = tablet tier, multi-column layouts collapse and sidebars shrink. 640px = phone tier, full single-column stack. */
+/* Prefer @container inside .appShellContent: it reacts to the space left after the app sidebar, not the window width. */
 
-/*
- * Design tokens, ported from the approved redesign
- * (insyx-design-handoff/tokens.css). Dark is the base :root palette;
- * [data-theme="light"] overrides it; "system" removes the attribute and
- * falls back to the prefers-color-scheme block below (see ThemeContext.tsx).
- *
- * --app-* names are a compatibility layer over the same tokens, kept so
- * pages not yet migrated to the redesign keep working unchanged. New or
- * migrated code should use the plain names (--bg, --panel, --primary, etc.)
- * directly; once every page is migrated, the --app-* aliases can go.
- */
+/* Design tokens: dark is the :root base, [data-theme="light"] overrides it, "system" removes the attribute (ThemeContext.tsx). */
+/* --app-* are aliases over the same tokens for pages still using the old names; prefer the plain names in new code. */
 :root {
   --bg: #0B0F14;
   --surface: #0F141A;
@@ -39,7 +21,6 @@
   --accent-soft: rgba(90, 150, 255, .14);
   --danger: #F07878;
   --danger-soft: rgba(240, 120, 120, .12);
-  --edge: #34404D;
   --c1: #5B9BFF;
   --c2: #2DB8A6;
   --c3: #9A8CF7;
@@ -49,17 +30,11 @@
   --pop: 0 12px 32px rgba(0, 0, 0, .45);
   --skel-a: #1A212A;
   --skel-b: #26303B;
-  --globe: #101720;
   --font-sans: "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   color-scheme: dark;
 
-  /* --app-* compatibility aliases — see comment above. */
-  --shadow-grey: #161925ff;
-  --twilight-indigo: #23395bff;
-  --rich-cerulean: #406e8eff;
-  --powder-blue: #8ea8c3ff;
-  --frozen-water: #cbf7edff;
+
   --app-bg: var(--bg);
   --app-bg-elevated: var(--surface);
   --app-surface: var(--panel);
@@ -99,7 +74,6 @@
   --accent-soft: #EAF1FE;
   --danger: #B42318;
   --danger-soft: #FDECEA;
-  --edge: #C9D1DB;
   --c1: #2563EB;
   --c2: #0F9D8A;
   --c3: #7C6BE6;
@@ -109,7 +83,6 @@
   --pop: 0 12px 32px rgba(16, 24, 40, .14);
   --skel-a: #EEF1F5;
   --skel-b: #E0E5EB;
-  --globe: #F2F5F9;
   color-scheme: light;
 
   --app-bg: var(--bg);
@@ -134,7 +107,7 @@
   scrollbar-color: var(--border-strong) var(--panel-2);
 }
 
-/* "System" theme: no data-theme attribute set, follow the OS (ThemeContext.tsx) */
+/* "System" theme: no data-theme attribute, so follow the OS. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme]) {
     --bg: #F5F6F8;
@@ -153,7 +126,6 @@
     --accent-soft: #EAF1FE;
     --danger: #B42318;
     --danger-soft: #FDECEA;
-    --edge: #C9D1DB;
     --c1: #2563EB;
     --c2: #0F9D8A;
     --c3: #7C6BE6;
@@ -163,7 +135,6 @@
     --pop: 0 12px 32px rgba(16, 24, 40, .14);
     --skel-a: #EEF1F5;
     --skel-b: #E0E5EB;
-    --globe: #F2F5F9;
     color-scheme: light;
 
     --app-bg: var(--bg);

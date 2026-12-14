@@ -1,13 +1,14 @@
 import { api } from "./client";
 import type { ChartFilters } from "./works";
 
-/** The live filter half of a research's paper pool (saved, re-evaluated on every view). */
+// The live filter half of a research's paper pool, re-evaluated on every view.
 export interface ResearchFilters {
   domain?: string;
   yearFrom?: number;
   yearTo?: number;
   field?: string;
   is_oa?: boolean;
+  scholarly?: boolean;
   search?: string;
 }
 
@@ -29,14 +30,14 @@ export interface Research {
   description: string | null;
   notes: string | null;
   filters: ResearchFilters | null;
-  /** Set when the pool is frozen to a fixed snapshot of `frozenCount` papers. */
+  // Set when the pool is frozen to a fixed snapshot of `frozenCount` papers.
   frozenAt: string | null;
   frozenCount: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
-/** owner: full access; viewer: shared with me, read-only. */
+// owner: full access. viewer: shared with me, read-only.
 export type ResearchRole = "owner" | "viewer";
 
 export interface ResearchSummary extends Research {
@@ -131,7 +132,7 @@ export async function getResearchInstitutions(id: string): Promise<PoolInstituti
   return (await api.get<PoolInstitution[]>(`/research/${id}/institutions`)).data;
 }
 
-/** One /works/stats/* series computed over the research pool; `series` is the same route segment. */
+// One /works/stats/* series over the research pool. `series` is the same route segment.
 export async function getResearchStats<T>(id: string, series: string, filters: ChartFilters = {}): Promise<T> {
   return (await api.get<T>(`/research/${id}/stats/${series}`, { params: filters })).data;
 }
@@ -156,7 +157,7 @@ export async function unshareResearch(id: string, userId: string): Promise<void>
   await api.delete(`/research/${id}/shares/${userId}`);
 }
 
-/** Plain link (the session cookie goes along), like the search page's CSV export. */
+// Plain link, so the session cookie goes along.
 export function researchCsvUrl(id: string): string {
   return `${api.defaults.baseURL}/research/${id}/export.csv`;
 }

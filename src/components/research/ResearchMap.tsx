@@ -33,11 +33,8 @@ function toGeoJson(rows: PoolInstitution[]): FeatureCollection<Point> {
   };
 }
 
-/**
- * The research pool on a globe: one circle per institution behind the pool's
- * papers. Size = papers in the pool, colour = citations per paper (log), a
- * thick ring = an institution saved to the research. Click opens it.
- */
+// One circle per institution: size = pool papers, colour = citations per paper (log),
+// thick ring = saved to the research.
 export default function ResearchMap({ rows }: { rows: PoolInstitution[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);

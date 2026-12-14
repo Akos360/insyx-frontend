@@ -1,7 +1,6 @@
 const STORAGE_KEY = "app-globe-view";
 
-// Central Europe (around Austria/southern Germany) — the default facing point,
-// shared with MapGlobe's Recenter button so the two never drift apart.
+// Central Europe; shared with MapGlobe's Recenter button so the two never drift apart.
 export const DEFAULT_CENTER: [number, number] = [15, 48];
 
 export interface GlobeView {
@@ -11,22 +10,17 @@ export interface GlobeView {
   bearing: number;
   isGlobe: boolean;
   showInstitutions: boolean;
-  /** Country collaboration arcs; optional so views saved before it existed stay valid. */
+  // Optional so older saved views stay valid.
   showArcs?: boolean;
 }
 
 function defaultView(compact: boolean): GlobeView {
   return {
     center: DEFAULT_CENTER,
-    // Placeholder only — MapGlobe replaces this at mount with a zoom computed
-    // from the container's actual size (see fitZoomToContainer), since a fixed
-    // number can't fit both the short preview card and the full /globe page at
-    // once. Kept here just so GlobeView always has a well-typed zoom value.
+    // Placeholder: MapGlobe replaces it at mount with fitZoomToContainer,
+    // since no fixed zoom fits both the preview card and the /globe page.
     zoom: compact ? 1.2 : 1.5,
-    // Flat, not tilted: the original Map constructor never set an initial
-    // pitch (MapLibre defaults to 0) — only the Recenter button's flyTo
-    // ever applied 45deg. A never-visited globe must open flat/centered,
-    // the same look the app always had before this store existed.
+    // Flat, like Recenter: a tilt pushes the globe down and crops its top.
     pitch: 0,
     bearing: 0,
     isGlobe: true,
@@ -64,6 +58,6 @@ export function saveGlobeView(patch: Partial<GlobeView>): void {
     const next = { ...loadGlobeView(false), ...patch };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   } catch {
-    // storage disabled/blocked/quota exceeded — persistence is a nice-to-have, never fatal.
+    // Storage disabled, blocked or full: persistence is optional, never fatal.
   }
 }

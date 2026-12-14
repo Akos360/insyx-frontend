@@ -40,7 +40,7 @@ function formatDate(isoDate: string | null, year: number): string {
   return parsed.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
-/** execCommand fallback for when the async Clipboard API is missing (non-secure context) or rejects. */
+// execCommand fallback for when the Clipboard API is missing (non-secure context) or rejects.
 function copyViaTextarea(text: string): boolean {
   const ta = document.createElement("textarea");
   ta.value = text;
@@ -70,9 +70,8 @@ export default function PaperPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
-  // falsely false during the IndexedDB-restore window (pending but not yet
-  // fetching), which would flash the "not found" state on every hard refresh.
+  // isPending, not isLoading: under PersistQueryClientProvider isLoading is false during the
+  // IndexedDB restore, which would flash "not found" on every hard refresh.
   const { data: paper, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["works", "detail", id],
     queryFn: () => getWork(id!),
@@ -108,8 +107,7 @@ export default function PaperPage() {
   async function copyBibTeX() {
     let ok: boolean;
     try {
-      // navigator.clipboard is undefined over plain http on a non-localhost
-      // address (not a secure context) — that TypeError lands in the catch too.
+      // navigator.clipboard is undefined outside a secure context; that TypeError lands in the catch too.
       await navigator.clipboard.writeText(bibtex);
       ok = true;
     } catch {

@@ -3,7 +3,7 @@ import axios from "axios";
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
-  // httpOnly JWT cookie needs this to be sent/received cross-origin.
+  // Needed for the httpOnly JWT cookie to be sent and received cross-origin.
   withCredentials: true,
 });
 
@@ -38,8 +38,7 @@ api.interceptors.response.use(
       refreshPromise = null;
       return api(original);
     } catch {
-      // The session is over (refresh token expired or revoked): let the auth
-      // state drop the user so RequireAuth sends them to the login page.
+      // Refresh token expired or revoked: AuthProvider drops the user, so RequireAuth shows login.
       window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
       return Promise.reject(error);
     }

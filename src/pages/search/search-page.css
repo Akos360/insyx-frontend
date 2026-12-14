@@ -120,10 +120,8 @@
 
 .searchTable {
   width: 100%;
-  /* No min-width — these pages must never scroll horizontally (table-layout:fixed
-     plus every column below either being narrow/fixed-width or ellipsis-safe
-     means the table can always shrink to fit its container, down to Title
-     itself getting tight rather than forcing an overflow). */
+  /* No min-width: fixed layout and ellipsis-safe columns let the table always shrink,
+     so these pages never scroll horizontally. */
   border-collapse: collapse;
   table-layout: fixed;
 }
@@ -148,8 +146,7 @@
   color: var(--text);
 }
 
-/* The clickable part of a sortable header (SortableTh) — a real <button> for
-   keyboard access, reset to look exactly like the plain header text. */
+/* SortableTh's <button>, reset to look like plain header text. */
 .searchSortBtn {
   width: 100%;
   height: 100%;
@@ -169,10 +166,7 @@
 }
 
 .searchThTitle {
-  /* No fixed width — with table-layout:fixed, this is the one column left
-     unsized, so it absorbs whatever Field/Year/Citations/OA's fixed widths
-     below don't use. Longer titles get maximum room before the row's own
-     ellipsis truncation kicks in. */
+  /* The only unsized column in a fixed layout, so it absorbs all leftover width. */
 }
 
 .searchThField {
@@ -191,8 +185,7 @@
   width: 88px;
 }
 
-/* Authors page: Country leads the row (before Name), set apart from it with
-   a vertical divider rather than just column spacing. */
+/* Authors page: Country leads the row, set apart by a divider. */
 .searchThCountry {
   width: 84px;
 }
@@ -202,16 +195,14 @@
   border-right: 1px solid var(--border);
 }
 
-/* Generic single-count column — Authors' "Papers", Institutions' "Works"
-   and "Authors". */
+/* Single-count column: "Papers", "Works", "Authors". */
 .searchThCount {
   width: 80px;
 }
 
 .searchThHIndex,
 .searchTdHIndex {
-  /* h-index is the last column — a bit of extra breathing room before the
-     table's trailing edge, instead of it sitting flush against it. */
+  /* Last column: keep it off the table's trailing edge. */
   padding-right: 28px;
 }
 
@@ -239,8 +230,7 @@
   color: var(--accent-text);
 }
 
-/* Multi-column sort: wraps the icon + an optional priority number so a
-   column can show "this is sort #2" when more than one column is active. */
+/* Sort icon plus the priority number for multi-column sorts. */
 .searchSortWrap {
   display: inline-flex;
   align-items: center;
@@ -271,8 +261,7 @@
   background: none;
 }
 
-/* Rows still showing the previous page/filter's results while the new ones
-   load (placeholderData) — dimmed, alongside the .uiProgress bar. */
+/* Previous results dimmed while the new ones load (placeholderData). */
 .searchTableStale tbody {
   opacity: 0.55;
   transition: opacity 150ms ease;
@@ -296,8 +285,7 @@
   color: var(--text);
 }
 
-/* The title/name is a real link (keyboard focus, Ctrl/middle-click → new tab);
-   it looks like plain row text since the whole row is clickable anyway. */
+/* A real link for keyboard focus and new-tab clicks, styled as plain row text. */
 .searchRowLink {
   color: inherit;
   text-decoration: none;
@@ -323,9 +311,7 @@
   max-width: 420px;
 }
 
-/* Only rendered when the search term matched the abstract rather than the
-   title — shows why a result matched even though nothing visibly matches
-   in the title/author line above it. */
+/* Shown when the term matched the abstract, not the title, to explain the match. */
 .searchRowSnippet {
   margin-top: 2px;
   font-size: 12px;
@@ -340,18 +326,13 @@
 .searchTdNum {
   text-align: right;
   color: var(--text-2);
-  /* These columns are now fixed/narrow so the table never has to scroll
-     horizontally — a value too wide for its column (e.g. a big citation
-     count) shrinks to an ellipsis instead of spilling into the next cell. */
+  /* Narrow fixed columns: a too-wide value ends in an ellipsis instead of spilling over. */
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Open vs Closed otherwise render at very different pill widths ("Open" vs
-   "Closed" is already close, but a fixed width guarantees it rather than
-   leaving it to each label's own text length) — a fixed width keeps the OA
-   column visually stable, and centers either label within it. */
+/* Fixed width keeps the OA column stable for both labels. */
 .searchOaTag {
   width: 56px;
   justify-content: center;
@@ -403,21 +384,14 @@
   white-space: nowrap;
 }
 
-/* Half-screen/tablet tier: the full 6-column table (checkbox, Title, Field,
-   Year, Citations, OA) no longer fits without horizontal scroll — drop the
-   two least-critical columns (Field, OA) rather than force a scrollbar,
-   matching the reduced Title/Year/Citations set the Overview search preview
-   already uses at an even smaller scale. @container (not @media): this needs
-   to react to the space actually left after the sidebar, not the raw window
-   width — see app-shell.css. */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css).
+   Drops the least-critical columns (Field, OA) instead of scrolling horizontally. */
 @container (max-width: 1024px) {
   .searchColCompact {
     display: none;
   }
 
-  /* .searchRowSub's fixed max-width: 420px (below) is sized for desktop and
-     doesn't shrink with the container — it was still forcing the Title
-     column wide even with the columns above hidden. Let it wrap instead. */
+  /* .searchRowSub's desktop max-width would keep forcing Title wide; let it wrap. */
   .searchRowSub,
   .searchRowSnippet {
     white-space: normal;
@@ -451,8 +425,7 @@
   min-width: 0;
 }
 
-/* Same placeholder icon for every author — not a real photo, just a
-   consistent visual anchor at the start of the name. */
+/* Same placeholder icon for every author, not a photo. */
 .authorsAvatar {
   flex-shrink: 0;
   width: 26px;

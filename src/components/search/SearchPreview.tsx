@@ -18,8 +18,7 @@ export default function SearchPreview() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // isPending (not isLoading): see SearchPage.tsx for why, under
-  // PersistQueryClientProvider.
+  // isPending, not isLoading: see SearchPage.tsx (PersistQueryClientProvider).
   const { data, isPending: loading } = useQuery({
     queryKey: ['works', 'search-preview', { search: debouncedQuery || undefined, limit: PREVIEW_LIMIT }],
     queryFn: () => searchWorks({ search: debouncedQuery || undefined, limit: PREVIEW_LIMIT }),

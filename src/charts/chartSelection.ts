@@ -1,6 +1,5 @@
 import type { ChartStatsData } from "./buildChartOption";
 
-
 export type ChartSelection =
   | { kind: "work"; workId: string }
   | {
@@ -8,11 +7,11 @@ export type ChartSelection =
       chartId: string;
       label: string;
       count?: number;
-      /** Query params for the "Open in Full View" link to /search. */
+      // Query params for the "Open in Full View" link to /search.
       searchParams: Record<string, string>;
     };
 
-/** A bare-minimum shape of ECharts' click event params — only what we read. */
+// The part of ECharts' click event params we read.
 export interface EChartsClickParams {
   componentType?: string;
   seriesType?: string;
@@ -22,11 +21,7 @@ export interface EChartsClickParams {
   data?: unknown;
 }
 
-/**
- * Turns an ECharts click event into something navigable, or null if the
- * clicked chart/element isn't meant to be selectable (e.g. a legend click,
- * or a chart id we don't recognize).
- */
+// Null when the clicked chart or element isn't selectable (e.g. a legend click).
 export function interpretChartClick(
   chartId: string,
   params: EChartsClickParams,
@@ -37,7 +32,8 @@ export function interpretChartClick(
   switch (chartId) {
     case "papers-by-field": {
       const field = params.name;
-      if (!field) return null;
+      // The folded "Other (n)" bar is several fields, not one to filter by.
+      if (!field || !data.byField.some((f) => f.field === field)) return null;
       const stat = data.byField.find((f) => f.field === field);
       return {
         kind: "category",
@@ -69,23 +65,7 @@ export function interpretChartClick(
       return { kind: "work", workId };
     }
 
-    case "open-access": {
-      const name = params.name;
-      if (!name) return null;
-      const isOpen = name === "Open Access";
-      const count = typeof params.value === "number" ? params.value : undefined;
-      return {
-        kind: "category",
-        chartId,
-        label: name,
-        count,
-        searchParams: { is_oa: String(isOpen) },
-      };
-    }
-
-    // 'type-period', 'papers-by-type', and 'apc-by-publisher' are intentionally
-    // not selectable here — publication type and publisher aren't filters
-    // /search supports yet, so there'd be nothing meaningful to open.
+    // Type and publisher charts aren't selectable: /search has no such filters yet.
 
     default:
       return null;

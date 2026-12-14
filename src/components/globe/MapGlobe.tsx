@@ -22,9 +22,8 @@ import { arcsToGeoJson, type Arc } from "./arcs";
 import { countryName } from "../../charts/buildChartOption";
 import "./MapGlobe.css";
 
-// maplibre-gl's worker is two ES modules where the worker imports the shared
-// one by relative path — copied verbatim into public/ (scripts/copy-maplibre-worker.mjs)
-// so that relative import still resolves, instead of Vite's hashed /assets/ output.
+// The worker imports a shared module by relative path, so both are copied verbatim into public/
+// (scripts/copy-maplibre-worker.mjs) instead of Vite's hashed /assets/ output.
 maplibregl.setWorkerUrl(`${import.meta.env.BASE_URL}vendor/maplibre/maplibre-gl-worker.mjs`);
 
 const KEY = import.meta.env.VITE_MAPTILER_KEY as string;
@@ -32,22 +31,14 @@ const KEY = import.meta.env.VITE_MAPTILER_KEY as string;
 const STYLE_LIGHT = `https://api.maptiler.com/maps/dataviz-light/style.json?key=${KEY}`;
 const STYLE_DARK  = `https://api.maptiler.com/maps/dataviz-dark/style.json?key=${KEY}`;
 
-// MapTiler's "dataviz" styles (both light and dark) draw country borders —
-// source-layer `boundary`, filtered to admin_level 2 — in a near-invisible
-// light/dark gray (hsl(220,0%,85%) / hsl(0,0%,30%); checked both style JSONs
-// directly) by design, since this basemap is meant to recede behind
-// whatever data gets layered on top of it. Reapplied on every style.load,
-// same as the institution layers — setStyle recreates the whole style,
-// including this one, from scratch each time.
+// MapTiler's dataviz styles draw country borders in a near-invisible gray by design.
+// Reapplied on every style.load, since setStyle recreates the whole style.
 const COUNTRY_BORDER_LAYER_ID = "Country border";
 
 function emphasizeCountryBorders(map: maplibregl.Map, theme: "light" | "dark") {
   if (!map.getLayer(COUNTRY_BORDER_LAYER_ID)) return;
   map.setPaintProperty(COUNTRY_BORDER_LAYER_ID, "line-color", theme === "dark" ? "#cbd5e1" : "#475569");
   map.setPaintProperty(COUNTRY_BORDER_LAYER_ID, "line-opacity", 1);
-  // A visibly stronger line at every zoom (was 0.75px zoomed out, up to 8px
-  // very close in) — "even when zoomed in at any stage" means the minimum
-  // matters as much as the maximum.
   map.setPaintProperty(COUNTRY_BORDER_LAYER_ID, "line-width", [
     "interpolate", ["linear"], ["zoom"],
     1, 1.2,
@@ -59,9 +50,8 @@ function emphasizeCountryBorders(map: maplibregl.Map, theme: "light" | "dark") {
   ] as never);
 }
 
-// dataviz-light paints land and water in near-identical grays (Background
-// hsl(0,0%,97%), Water hsl(240,2%,88%)), so on the light page the globe
-// washed into the background. Blue water + white land gives it an outline.
+// dataviz-light paints land and water in near-identical grays, so the globe washed into
+// the light page. Blue water and white land give it an outline.
 function recolorLightBase(map: maplibregl.Map, theme: "light" | "dark") {
   if (theme !== "light") return;
   if (map.getLayer("Background")) map.setPaintProperty("Background", "background-color", "#ffffff");
@@ -69,12 +59,9 @@ function recolorLightBase(map: maplibregl.Map, theme: "light" | "dark") {
   if (map.getLayer("Water shadow")) map.setPaintProperty("Water shadow", "fill-color", "#b4cbe6");
 }
 
-// ---------------------------------------------------------------------------
-// 2D choropleth: countries shaded by paper count
-// ---------------------------------------------------------------------------
+// --- 2D choropleth: countries shaded by paper count ---
 
-// MapTiler's countries tileset: source-layer `administrative`, `level` 0 =
-// country, `iso_a2` = the same ISO code /works/institutions/by-country returns.
+// MapTiler's countries tileset: `level` 0 = country, `iso_a2` matches /works/institutions/by-country.
 const COUNTRY_SOURCE_ID = "countries";
 const COUNTRY_FILL_LAYER_ID = "country-fill";
 const COUNTRY_TILES_URL = `https://api.maptiler.com/tiles/countries/tiles.json?key=${KEY}`;
@@ -102,32 +89,16 @@ function syncCountryLayer(map: maplibregl.Map, counts: CountryWorkCount[] | null
   map.setLayoutProperty(COUNTRY_FILL_LAYER_ID, "visibility", isGlobe ? "none" : "visible");
 }
 
-// Degrees of bounding-box padding beyond the visible viewport. Avoids re-fetching
-// on small pans — institutions within the padded area are already loaded.
+// Degrees of bbox padding beyond the viewport, so small pans don't refetch.
 const BBOX_PAD = 10;
 
-// Debounce delay (ms) between the last map movement event and the API fetch.
-// Short, now that the backend answers in ~10-40ms instead of 1-2s (see
-// WorksService.getScoredInstitutions' in-memory cache) — the old 400ms was
-// compensating for a slow server, not smoothing out rapid UI events.
+// Debounce between the last map movement and the fetch; short because the backend caches.
 const FETCH_DEBOUNCE_MS = 150;
 
-// ---------------------------------------------------------------------------
-// Zoom-responsive sizing
-// ---------------------------------------------------------------------------
-//
-// Every institution is the same width — only color (and, in 3D, height)
-// carry the paper/author counts now, both already log-scaled by scale()'s
-// log1p so a few mega-institutions don't flatten everyone else to zero. Width
-// still has to grow as you zoom in, just identically for every institution,
-// not per its own data. For the 2D circle layer this is free: MapLibre's
-// `circle-radius` paint property takes a zoom expression and interpolates it
-// smoothly on the GPU, with no refetch. The 3D footprint can't do that (its
-// circle is baked into polygon geometry, not a paint property), so its
-// degree-radius is instead recomputed from the *current* zoom every time new
-// data arrives (which already happens on every zoomend) — not continuously
-// smooth mid-gesture, but correctly sized once you stop. Both read the same
-// [zoom, px] stops so a given zoom looks the same size in either mode.
+// --- Zoom-responsive sizing ---
+// Every institution has the same width; only color (and 3D height) carry counts.
+// 2D uses a zoom expression on the GPU. The 3D footprint is baked into geometry, so it is
+// resized from the current zoom on each fetch (correct once the gesture stops).
 const RADIUS_PX_STOPS: Array<[zoom: number, px: number]> = [
   [1, 3],
   [4, 4.5],
@@ -150,46 +121,26 @@ function radiusPxAt(zoom: number): number {
   return zoom < stops[0][0] ? stops[0][1] : stops[stops.length - 1][1];
 }
 
-// Mirrors radiusPxAt() as a plain MapLibre zoom expression — no per-feature
-// property involved now that every institution is the same width.
+// radiusPxAt() as a MapLibre zoom expression.
 function radiusExpr(): unknown[] {
   const expr: unknown[] = ["interpolate", ["linear"], ["zoom"]];
   for (const [zoom, px] of RADIUS_PX_STOPS) expr.push(zoom, px);
   return expr;
 }
 
-// A Web Mercator-style meters-per-pixel conversion — used to translate a
-// target pixel size (ground radius *or* pillar height, see below) into the
-// real-world meters MapLibre's geometry/paint properties actually take.
+// Web Mercator meters per pixel, to turn target pixel sizes into meters.
 function metersPerPixelAt(lat: number, zoom: number): number {
   return (156_543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, zoom);
 }
 
-// Converts radiusPxAt()'s target pixel size into the degree radius
-// circleRing() needs — the circle itself is still drawn in plain lng/lat
-// space (not geo-correct at high latitudes), matching circleRing()'s
-// existing simplification.
+// Pixel radius to the degree radius circleRing() needs.
 function footprintRadiusDeg(radiusPx: number, lat: number, zoom: number): number {
   return (radiusPx * metersPerPixelAt(lat, zoom)) / 111_320; // meters per degree of latitude
 }
 
-// Pillar height, as a target pixel size per zoom (min..max, picked by
-// worksNorm) — same shape and reasoning as RADIUS_PX_STOPS, just taller, so
-// a pillar is always clearly visible above its footprint. Converted to real
-// meters via metersPerPixelAt() at fetch time (toExtrusionFC), exactly like
-// the footprint radius, rather than scaled live by a zoom factor as before.
-//
-// That's a deliberate fix, not just a style choice: a camera's altitude
-// above the ground is itself roughly proportional to metersPerPixelAt() (it
-// has to be, for the ground to fill the screen at a given zoom) — so tying
-// height to the same conversion keeps every pillar a small, bounded fraction
-// of the camera's altitude at any zoom, by construction. The old design held
-// height in large, fixed real-world meters (up to ~450km) and then made it
-// *grow* with zoom on top of that — at high zoom the camera's altitude
-// shrinks to a few dozen meters while the pillar stayed enormous, so panning
-// to center a tall pillar put the camera inside or past its geometry,
-// where fill-extrusion gets near-plane clipped or back-face-culled away
-// entirely — the reported "pillar disappears" bug.
+// Pillar height in pixels per zoom (min..max by worksNorm), converted to meters at fetch time.
+// Camera altitude scales with metersPerPixelAt() too, so pillars stay a bounded fraction of it.
+// Fixed-meter heights put the camera inside tall pillars at high zoom, where they get clipped away.
 const HEIGHT_PX_STOPS: Array<[zoom: number, pxMin: number, pxMax: number]> = [
   [1, 4, 10],
   [4, 6, 16],
@@ -218,15 +169,7 @@ function heightPxAt(zoom: number, norm: number): number {
   return pxMin + norm * (pxMax - pxMin);
 }
 
-// ---------------------------------------------------------------------------
-// Color — now the *only* thing that tells institutions apart by size (every
-// footprint is the same width — see RADIUS_PX_STOPS above). A smooth
-// multi-stop gradient over colorNorm, a 0..1 blend of an institution's work
-// count and author count (each already log1p-scaled by scale(), so a handful
-// of mega-institutions don't flatten everyone else to the palest shade), not
-// citation impact. MapLibre's `interpolate` renders every in-between value as
-// its own exact shade, not a jump between a few buckets.
-// ---------------------------------------------------------------------------
+// --- Color: a smooth gradient over colorNorm (log-scaled blend of work and author counts) ---
 const COLOR_STOPS: Array<[t: number, color: string]> = [
   [0,    "#1e3a8a"],
   [0.15, "#2563eb"],
@@ -244,17 +187,11 @@ function colorExpr(propertyName: string): unknown[] {
   return expr;
 }
 
-// Institutions are drawn a bit transparent in both modes so they don't fully
-// obscure the map underneath them.
+// Slightly transparent so institutions don't hide the map.
 const INSTITUTION_OPACITY = 0.62;
 
-// The globe projection's rendered diameter is 512 * 2^zoom / PI pixels — fixed
-// by zoom alone, independent of the container's own width/height. A single
-// hardcoded zoom can't fit both the short compact preview card and the large
-// full /globe page without cropping one of them (the compact card's ~180px
-// height is far shorter than the ~460px diameter the old zoom=1.5 default
-// produced). Computing zoom from the container's own measured box instead
-// guarantees the whole sphere is visible and centered, in any container.
+// The globe's diameter is 512 * 2^zoom / PI px regardless of container size,
+// so zoom is computed from the container to fit both the preview card and /globe.
 const GLOBE_FILL_FRACTION = 0.82; // sphere diameter as a fraction of the smaller container dimension
 const GLOBE_FIT_MIN_ZOOM = 0;
 const GLOBE_FIT_MAX_ZOOM = 3;
@@ -281,18 +218,13 @@ type MapGlobeProps = {
   onInstitutionClick?: (inst: ClickedInstitution) => void;
 };
 
-// ---------------------------------------------------------------------------
-// GeoJSON builders — institution bars
-// ---------------------------------------------------------------------------
+// --- GeoJSON builders — institution bars ---
 
-// 48, not the original 24 — at 24 sides a pillar's footprint reads as a
-// decagon-ish polygon rather than a circle, especially once the globe's
-// curvature distorts its vertices.
+// Fewer sides read as a polygon, especially once the globe's curvature distorts them.
 const CIRCLE_STEPS = 48;
 
 function circleRing(lat: number, lng: number, radiusDeg: number): number[][] {
-  // A plain circle in lng/lat space (not geo-correct at high latitudes, but
-  // visually fine at the zoom levels these bars are actually shown at).
+  // Plain lng/lat circle: not geo-correct at high latitudes, but fine at the zooms shown.
   const ring: number[][] = [];
   for (let i = 0; i <= CIRCLE_STEPS; i++) {
     const theta = (i / CIRCLE_STEPS) * 2 * Math.PI;
@@ -301,28 +233,16 @@ function circleRing(lat: number, lng: number, radiusDeg: number): number[][] {
   return ring;
 }
 
-/**
- * Log-interpolate `value` (0..max) into [outMin, outMax], guarding max === 0.
- * Author/work counts are power-law distributed (a few mega-institutions,
- * a long tail of small ones) — a linear 0..max scale would make every bar
- * but the single biggest one look negligible, so this compresses the high
- * end and expands the low end instead, the same way the backend's own
- * importance score (rawScore) already does with log1p.
- */
+// Log-interpolates `value` (0..max) into [outMin, outMax]. Counts are power-law
+// distributed, so a linear scale would make all but the biggest institution negligible.
 function scale(value: number, max: number, outMin: number, outMax: number): number {
   if (max <= 0) return outMin;
   const t = Math.min(Math.max(Math.log1p(value) / Math.log1p(max), 0), 1);
   return outMin + t * (outMax - outMin);
 }
 
-// worksNorm (0..1, log1p-scaled from the work count relative to the biggest
-// one currently on screen — see scale()) drives 3D pillar height; colorNorm
-// (its average with the equivalent authors-based norm) drives color in both
-// modes. Width no longer varies per institution at all (see RADIUS_PX_STOPS),
-// so there's no "radiusNorm" any more. Computed once per fetch here.
-// maxAuthors/maxWorks are returned too so the on-screen legend can show real
-// counts for "what does big mean right now" instead of just an abstract 0..1
-// scale.
+// worksNorm drives 3D height; colorNorm (works and authors averaged) drives color.
+// Both are relative to the biggest institution on screen. The maxima feed the legend's real counts.
 function withNorms<T extends { properties: { authorCount: number; workCount: number } }>(
   features: T[],
 ): { features: Array<T & { worksNorm: number; colorNorm: number }>; maxAuthors: number; maxWorks: number } {
@@ -338,9 +258,7 @@ function withNorms<T extends { properties: { authorCount: number; workCount: num
 
 type AnnotatedInstitutionFeature = ReturnType<typeof withNorms<InstitutionFeature>>["features"][number];
 
-// 2D: plain points: the `circle` layer sizes/colors them entirely through
-// paint expressions (radiusExpr/colorExpr), so no geometry work is needed
-// here — just attaching the normalized value each one reads.
+// 2D: plain points; the circle layer sizes and colors them via paint expressions.
 function toPointFC(annotated: AnnotatedInstitutionFeature[]): FeatureCollection<Point> {
   return {
     type: "FeatureCollection",
@@ -353,10 +271,7 @@ function toPointFC(annotated: AnnotatedInstitutionFeature[]): FeatureCollection<
   };
 }
 
-// 3D: footprint polygons, every one the same width at a given zoom (see
-// RADIUS_PX_STOPS), plus a height in meters converted from a target pixel
-// size (see HEIGHT_PX_STOPS) the same way the footprint radius is — both
-// recomputed from the *current* zoom every time new data arrives.
+// 3D: footprint polygons and heights in meters, both from the current zoom.
 function toExtrusionFC(annotated: AnnotatedInstitutionFeature[], zoom: number): FeatureCollection<Polygon> {
   return {
     type: "FeatureCollection",
@@ -368,12 +283,8 @@ function toExtrusionFC(annotated: AnnotatedInstitutionFeature[], zoom: number): 
         type: "Feature",
         id: f.id,
         geometry: { type: "Polygon", coordinates: [circleRing(lat, lng, radiusDeg)] },
-        // `id` duplicated into properties: MapLibre GL doesn't reliably
-        // preserve a non-numeric string as the top-level GeoJSON feature id
-        // on click events for a plain geojson source (no promoteId/generateId
-        // configured) — `e.features[0].id` comes back as an internal numeric
-        // index instead. Properties are untouched by MapLibre, so reading the
-        // real id from there on click is the reliable path.
+        // `id` duplicated into properties: MapLibre turns a string feature id into an
+        // internal numeric one on click events, but leaves properties untouched.
         properties: { ...f.properties, height, colorNorm: f.colorNorm, id: f.id },
       };
     }),
@@ -383,21 +294,16 @@ function toExtrusionFC(annotated: AnnotatedInstitutionFeature[], zoom: number): 
 const EMPTY_POINT_FC: FeatureCollection<Point> = { type: "FeatureCollection", features: [] };
 const EMPTY_POLY_FC: FeatureCollection<Polygon> = { type: "FeatureCollection", features: [] };
 
-// ---------------------------------------------------------------------------
-// Layer management
-// ---------------------------------------------------------------------------
+// --- Layer management ---
 
-// Clicks/hover always resolve against inst-circle alone — see
-// syncInstitutionLayers for why.
+// Clicks and hover resolve against inst-circle only (see syncInstitutionLayers).
 const HIT_TEST_LAYER_IDS = ["inst-circle"];
 
 const ARC_SOURCE_ID = "collab-arcs";
 const ARC_COLOR: Record<"light" | "dark", string> = { light: "#c2410c", dark: "#fbbf24" };
 const EMPTY_LINE_FC: FeatureCollection<LineString> = { type: "FeatureCollection", features: [] };
 
-// Collaboration arcs: great-circle lines, wider and more opaque the more
-// papers they share (log scale, see arcsToGeoJson). Added below the
-// institution layers so institutions stay clickable on top of the lines.
+// Collaboration arcs, below the institution layers so institutions stay clickable.
 function ensureArcLayer(map: maplibregl.Map, theme: "light" | "dark", data: FeatureCollection<LineString>) {
   if (!map.getSource(ARC_SOURCE_ID)) map.addSource(ARC_SOURCE_ID, { type: "geojson", data });
   else (map.getSource(ARC_SOURCE_ID) as maplibregl.GeoJSONSource).setData(data);
@@ -427,11 +333,8 @@ function ensureLayers(map: maplibregl.Map) {
     map.addSource("inst-extrusion", { type: "geojson", data: EMPTY_POLY_FC });
   }
 
-  // 2D — a native circle layer: `circle-radius` takes a zoom expression and
-  // resizes smoothly on the GPU as you zoom, with no refetch and no visible
-  // height (institutions don't need to look 3D when the map itself is flat).
-  // Also doubles as the click/hover hit target in 3D (made fully transparent
-  // there instead of hidden) — see syncInstitutionLayers.
+  // 2D circles, resized on the GPU by a zoom expression. Also the hit target in 3D
+  // (transparent there, not hidden; see syncInstitutionLayers).
   if (!map.getLayer("inst-circle")) {
     map.addLayer({
       id: "inst-circle",
@@ -448,9 +351,7 @@ function ensureLayers(map: maplibregl.Map) {
     });
   }
 
-  // 3D — the extruded pillars, visible only in globe mode (see
-  // syncInstitutionLayers). Visual only — never queried for clicks (see
-  // HIT_TEST_LAYER_IDS).
+  // 3D pillars, globe mode only. Visual only, never queried for clicks.
   if (!map.getLayer("inst-extrusion")) {
     map.addLayer({
       id: "inst-extrusion",
@@ -459,8 +360,7 @@ function ensureLayers(map: maplibregl.Map) {
       paint: {
         "fill-extrusion-color": colorExpr("colorNorm") as never,
         "fill-extrusion-opacity": INSTITUTION_OPACITY,
-        // Already computed in real meters per the current zoom (see
-        // toExtrusionFC/HEIGHT_PX_STOPS) — no zoom expression needed here.
+        // Already in meters for the current zoom (see toExtrusionFC).
         "fill-extrusion-height": ["get", "height"] as never,
         "fill-extrusion-base": 0,
       },
@@ -468,24 +368,9 @@ function ensureLayers(map: maplibregl.Map) {
   }
 }
 
-// Institutions are plotted at their real OpenAlex coordinate (from the
-// lakehouse, or the backend's institution-coords.json until the lakehouse
-// stores them). Flat circles in 2D
-// (mercator), extruded pillars in 3D (globe) — both gated by the eye
-// button's showInstitutions.
-//
-// inst-circle stays mounted (visibility: visible) in 3D too, just fully
-// transparent (opacity 0) rather than hidden — MapLibre excludes
-// `visibility: none` layers from queryRenderedFeatures entirely, so hiding
-// it the usual way would make it unclickable. This is deliberate: under
-// globe projection, a fill-extrusion pillar's visible, rendered shape leans
-// outward from the view's center with the sphere's curvature, but its click
-// hit-test only ever considers the flat, un-leaned footprint — the two
-// diverge more the further a pillar sits from center, i.e. the more of the
-// globe you can see at once, which is exactly "zoomed out" and matches the
-// reported can't-click symptom. inst-circle has no height/lean to begin
-// with, so its render and hit-test positions never diverge — a reliable,
-// invisible stand-in for whatever's rendered above it.
+// In 3D inst-circle stays visible at opacity 0: queryRenderedFeatures skips `visibility: none` layers.
+// Pillars lean with the globe's curvature but hit-test on their flat footprint, so far from
+// the center clicks miss them; the circle has no lean, so it is a reliable click target.
 function syncInstitutionLayers(map: maplibregl.Map, isGlobe: boolean, showInstitutions: boolean) {
   if (map.getLayer("inst-circle")) {
     map.setLayoutProperty("inst-circle", "visibility", showInstitutions ? "visible" : "none");
@@ -497,17 +382,13 @@ function syncInstitutionLayers(map: maplibregl.Map, isGlobe: boolean, showInstit
   }
 }
 
-// A CSS-side mirror of COLOR_STOPS, for the legend's gradient swatch —
-// MapLibre's expression and this `linear-gradient` need to list the same
-// stops, just in each side's own syntax.
+// COLOR_STOPS as CSS, for the legend.
 const COLOR_GRADIENT_CSS = `linear-gradient(90deg, ${COLOR_STOPS.map(([t, c]) => `${c} ${t * 100}%`).join(", ")})`;
 
-// Short, always-on explanation of what color/height encode — every
-// institution is the same width now (see RADIUS_PX_STOPS); only color (a
-// log-scaled blend of paper + author counts) and, in 3D, pillar height
-// (log-scaled paper count) tell them apart. The live max counts answer "big
-// compared to what": the largest institution in the current view.
+// Explains what color and height encode; the max counts say "big compared to what".
+// `compact` (the home-page preview) keeps only the institution scale.
 function InstitutionLegend({
+  compact,
   isGlobe,
   showInstitutions,
   maxAuthors,
@@ -516,6 +397,7 @@ function InstitutionLegend({
   theme,
   arcsLabel,
 }: {
+  compact: boolean;
   isGlobe: boolean;
   showInstitutions: boolean;
   maxAuthors: number;
@@ -525,50 +407,68 @@ function InstitutionLegend({
   arcsLabel: string | null;
 }) {
   const [low, high] = CHOROPLETH_RANGE[theme];
+  const showCountries = !compact && !isGlobe && maxCountryWorks > 0;
   return (
-    <div className="globeLegend">
-      {arcsLabel && (
-        <div className="globeLegendRow">
-          <span className="globeLegendSwatch" style={{ background: ARC_COLOR[theme], height: 3 }} />
-          <span className="globeLegendText">{arcsLabel}</span>
-        </div>
-      )}
-      {!isGlobe && maxCountryWorks > 0 && (
-        <div className="globeLegendRow">
-          <span className="globeLegendSwatch" style={{ background: `linear-gradient(90deg, ${low}, ${high})` }} />
-          <span className="globeLegendText">
-            country: {theme === "dark" ? "brighter" : "darker"} = more papers (log scale, max {maxCountryWorks.toLocaleString()})
-          </span>
-        </div>
-      )}
+    <div className={compact ? "globeLegend globeLegendCompact" : "globeLegend"}>
       {showInstitutions && (
-      <div className="globeLegendRow">
-        <span className="globeLegendSwatch" style={{ background: COLOR_GRADIENT_CSS }} />
-        <span className="globeLegendText">darker = more papers &amp; authors (log scale)</span>
-      </div>
-      )}
-      {showInstitutions && isGlobe && (
-        <div className="globeLegendRow">
-          <span className="globeLegendHeightBars">
-            <span className="globeLegendBar globeLegendBarSm" />
-            <span className="globeLegendBar globeLegendBarMd" />
-            <span className="globeLegendBar globeLegendBarLg" />
-          </span>
-          <span className="globeLegendText">taller = more papers (log scale)</span>
+        <div className="globeLegendGroup">
+          <div className="globeLegendTitle">
+            Institutions
+            {!compact && <span className="globeLegendHint"> · each {isGlobe ? "pillar" : "dot"} is one institution</span>}
+          </div>
+          <div className="globeLegendScale">
+            <span className="globeLegendGradient" style={{ background: COLOR_GRADIENT_CSS }} />
+            <div className="globeLegendEnds">
+              <span>fewer</span>
+              <span>more papers &amp; authors</span>
+            </div>
+          </div>
+          {isGlobe && (
+            <div className="globeLegendRow">
+              <span className="globeLegendHeightBars">
+                <span className="globeLegendBar globeLegendBarSm" />
+                <span className="globeLegendBar globeLegendBarMd" />
+                <span className="globeLegendBar globeLegendBarLg" />
+              </span>
+              <span>taller pillar = more papers</span>
+            </div>
+          )}
+          {!compact && (maxAuthors > 0 || maxWorks > 0) && (
+            <div className="globeLegendRange">
+              Largest in view: {maxWorks.toLocaleString()} papers · {maxAuthors.toLocaleString()} authors
+            </div>
+          )}
         </div>
       )}
-      {showInstitutions && (maxAuthors > 0 || maxWorks > 0) && (
-        <div className="globeLegendRange">
-          largest here: {maxWorks.toLocaleString()} papers · {maxAuthors.toLocaleString()} authors
+      {showCountries && (
+        <div className="globeLegendGroup">
+          <div className="globeLegendTitle">Countries</div>
+          <div className="globeLegendScale">
+            <span className="globeLegendGradient" style={{ background: `linear-gradient(90deg, ${low}, ${high})` }} />
+            <div className="globeLegendEnds">
+              <span>fewer</span>
+              <span>{maxCountryWorks.toLocaleString()} papers (max)</span>
+            </div>
+          </div>
         </div>
+      )}
+      {!compact && arcsLabel && (
+        <div className="globeLegendGroup">
+          <div className="globeLegendRow">
+            <span className="globeLegendLine" style={{ background: ARC_COLOR[theme] }} />
+            <span>{arcsLabel}</span>
+          </div>
+          <div className="globeLegendHint">thicker line = more shared papers</div>
+        </div>
+      )}
+      {!compact && (showInstitutions || showCountries) && (
+        <div className="globeLegendNote">Log scale, so a few very large ones don&apos;t wash out the rest.</div>
       )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
+// --- Component ---
 
 export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlobeProps) {
   const { theme } = useTheme();
@@ -583,9 +483,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
   const onInstClickRef = useRef(onInstitutionClick);
   onInstClickRef.current = onInstitutionClick;
 
-  // Seeded once from the last-saved camera state (or today's hardcoded
-  // defaults on first-ever use) so the globe reopens where it was left,
-  // instead of always resetting — see globeViewStore.ts.
+  // Seeded once from the saved camera, so the globe reopens where it was left.
   const initialViewRef = useRef<ReturnType<typeof loadGlobeView> | null>(null);
   if (initialViewRef.current === null) initialViewRef.current = loadGlobeView(compact);
   const initialView = initialViewRef.current;
@@ -669,11 +567,10 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
   const [isFullscreen, setIsFullscreen] = useState(false);
   const fetchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The largest author/work count currently on screen — drives the legend's
-  // "what does big mean right now" numbers (see withNorms).
+  // Largest counts on screen, for the legend.
   const [legendStats, setLegendStats] = useState({ maxAuthors: 0, maxWorks: 0 });
 
-  // Last institutions fetch failed — shown as a notice, else the globe is just silently empty.
+  // Shown as a notice, else a failed fetch leaves the globe silently empty.
   const [institutionsFailed, setInstitutionsFailed] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
 
@@ -719,14 +616,10 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     map.once("load",     applyAll);
     map.on("style.load", applyAll);
 
-    // Debounce institution-bar data updates on camera movement.
     map.on("moveend", () => scheduleFetch(map));
     map.on("zoomend", () => scheduleFetch(map));
 
-    // Persist the camera on every change so the globe reopens here next time
-    // (see globeViewStore.ts) — fires on manual interaction and equally on
-    // the Recenter button's flyTo(), so a subsequent nav-away-and-back keeps
-    // the recentered view rather than the one from before Recenter was clicked.
+    // Persist the camera on every change, Recenter's flyTo included.
     const persistCamera = () => {
       saveGlobeView({
         center: map.getCenter().toArray() as [number, number],
@@ -740,10 +633,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     map.on("pitchend", persistCamera);
     map.on("rotateend", persistCamera);
 
-    // A small box around the cursor, not a single pixel — forgiving for
-    // small/thin targets generally, on top of the inst-circle hit-testing
-    // trick in syncInstitutionLayers (which is what actually fixes clicking
-    // 3D pillars).
+    // A small box around the cursor, not a single pixel, so small targets are easier to hit.
     const CLICK_HIT_PADDING_PX = 6;
 
     function institutionAt(point: maplibregl.Point): maplibregl.MapGeoJSONFeature | undefined {
@@ -788,7 +678,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Skip first run — map was already created with the correct style.
+  // Skip the first run: the map was created with the correct style.
   const themeInitialized = useRef(false);
   useEffect(() => {
     if (!themeInitialized.current) { themeInitialized.current = true; return; }
@@ -817,9 +707,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     syncInstitutionLayers(map, isGlobeRef.current, showInstitutions);
   }, [showInstitutions]);
 
-  // ---------------------------------------------------------------------------
-  // Data fetching
-  // ---------------------------------------------------------------------------
+  // --- Data fetching ---
 
   function scheduleFetch(map: maplibregl.Map) {
     if (fetchTimerRef.current) clearTimeout(fetchTimerRef.current);
@@ -832,20 +720,15 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     try {
       const fc: InstitutionFeatureCollection = await getInstitutionsMap({
         zoom,
-        // Clamped to ±180/±90 — at low zoom (near-whole-world view) the padded
-        // bbox otherwise exceeds valid lng/lat and the backend's DTO validation
-        // rejects it outright (max(-190) < -180). Clamping independently per
-        // bound is safe even when the view straddles the antimeridian, since
-        // the backend's inBbox() already treats minLng > maxLng as a wrap.
+        // Clamped, or the padded bbox at low zoom fails the backend's DTO validation.
+        // Safe across the antimeridian: the backend treats minLng > maxLng as a wrap.
         minLng: Math.max(bounds.getWest()  - BBOX_PAD, -180),
         maxLng: Math.min(bounds.getEast()  + BBOX_PAD,  180),
         minLat: Math.max(bounds.getSouth() - BBOX_PAD, -90),
         maxLat: Math.min(bounds.getNorth() + BBOX_PAD,  90),
       });
       if (mapRef.current !== map) return;
-      // Both sources are kept populated regardless of which layer is
-      // currently visible, so toggling 2D/3D is instant and never waits on
-      // a refetch.
+      // Both sources stay populated, so toggling 2D/3D never waits on a refetch.
       const { features: annotated, maxAuthors, maxWorks } = withNorms(fc.features);
       const pointSrc = map.getSource("inst-points") as maplibregl.GeoJSONSource | undefined;
       const polySrc  = map.getSource("inst-extrusion") as maplibregl.GeoJSONSource | undefined;
@@ -867,9 +750,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
     setIsRetrying(false);
   }
 
-  // ---------------------------------------------------------------------------
-  // UI handlers
-  // ---------------------------------------------------------------------------
+  // --- UI handlers ---
 
   function handleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen();
@@ -901,9 +782,7 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       center: DEFAULT_CENTER,
       zoom: fitZoomToContainer(clientWidth, clientHeight),
       bearing: 0,
-      // Flat, not tilted — a nonzero pitch skews the camera off the sphere's
-      // center, pushing the visible hemisphere down and cropping its top edge
-      // (the "whole globe pushed down" bug). Matches the flat default view.
+      // A nonzero pitch pushes the globe down and crops its top edge.
       pitch: 0,
       duration: 800,
     });
@@ -956,8 +835,9 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       {showInstitutions && institutionsFailed && (
         <GlobeFetchNotice onRetry={retryInstitutions} retrying={isRetrying} />
       )}
-      {!compact && (showInstitutions || !isGlobe || arcsLabel) && (
+      {(showInstitutions || (!compact && (!isGlobe || arcsLabel))) && (
         <InstitutionLegend
+          compact={compact}
           isGlobe={isGlobe}
           showInstitutions={showInstitutions}
           maxAuthors={legendStats.maxAuthors}

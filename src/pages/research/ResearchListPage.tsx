@@ -9,7 +9,6 @@ import ErrorState from "../../components/common/ErrorState";
 import { describeFilters, isEmptyFilters } from "./describeFilters";
 import "./research.css";
 
-/** My research workspaces, plus the form to start a new one. */
 export default function ResearchListPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();

@@ -1,13 +1,13 @@
 type Props = {
   checked: boolean;
-  /** Some but not all rows selected (header checkbox only). */
+  // Some but not all rows selected (header checkbox only).
   indeterminate?: boolean;
   label: string;
   onChange: () => void;
   disabled?: boolean;
 };
 
-/** Row/header checkbox for result tables; clicks never reach the row's own navigate handler. */
+// Clicks never reach the row's own navigate handler.
 export default function SelectionCheckbox({ checked, indeterminate = false, label, onChange, disabled }: Props) {
   return (
     <input

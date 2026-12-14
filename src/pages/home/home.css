@@ -1,5 +1,4 @@
-/* Public auth pages (login/register, forgot/reset password, verify email).
-   Solid theme colors only, so every text keeps its contrast in both themes. */
+/* Public auth pages. Solid theme colors only, so text keeps its contrast in both themes. */
 
 .authPage {
   min-height: 100vh;
@@ -9,8 +8,7 @@
   color: var(--app-text);
 }
 
-/* ─── Left: brand panel ──────────────────────────────────────────────
-   Same deep blue in both themes; its text is always white on it. */
+/* ─── Left: brand panel (same deep blue and white text in both themes) ─── */
 
 .authIntro {
   position: relative;

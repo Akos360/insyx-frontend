@@ -2,10 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import type { QueryKey } from "@tanstack/react-query";
 import { createPersistedQueryClient } from "./queryPersist";
 
-// jsdom has no IndexedDB — stub idb-keyval so persistQueryClient's internal
-// restore/removeClient calls resolve harmlessly instead of throwing
-// "indexedDB is not defined" (a test-environment gap, not a real one: every
-// actual browser this app runs in has IndexedDB).
+// jsdom has no IndexedDB, so stub idb-keyval to keep restore calls from throwing.
 vi.mock("idb-keyval", () => ({
   get: vi.fn().mockResolvedValue(undefined),
   set: vi.fn().mockResolvedValue(undefined),

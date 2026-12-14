@@ -47,9 +47,7 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
   const [isSearching, setIsSearching] = useState(false);
   const [searchFailed, setSearchFailed] = useState(false);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Bumped on every keystroke/search; a response whose number is no longer
-  // current belongs to an older query and is dropped instead of overwriting
-  // newer results.
+  // Bumped on every search, so a stale response is dropped instead of overwriting newer results.
   const searchSeq = useRef(0);
 
   const current = nav[nav.length - 1];
@@ -86,8 +84,7 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
             ...prev.slice(0, -1),
             {
               ...last,
-              // Just the first page — this compact panel isn't meant for
-              // exhaustive browsing, "View full institution page" is.
+              // First page only; the full institution page is for browsing.
               works: worksResult.status === "fulfilled" ? worksResult.value.items : [],
               authors: authorsResult.status === "fulfilled" ? authorsResult.value.items : [],
               loading: false,
@@ -103,8 +100,7 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
       id: summary.id,
       name: summary.name,
       workCount: summary.workCount,
-      // Not available on a search result (only on a map-click) — the author
-      // list fetched just below fills in the real count once it loads.
+      // Unknown for a search result; the author list fetched below fills it in.
       authorCount: 0,
       citationCount: summary.citationCount,
       countryCode: summary.countryCode,
@@ -216,9 +212,7 @@ export default function GlobePanel({ isOpen, onClose, clickedInstitution }: Glob
         )}
         {showInstitution && current.kind === "institution" && (
           <InstitutionView
-            // Remounts fresh on every new institution, so Papers/Authors
-            // always come up open by default rather than keeping whichever
-            // one you last collapsed on a different institution.
+            // Remount per institution, so Papers and Authors start open again.
             key={current.inst.id}
             inst={current.inst}
             works={current.works}
@@ -309,9 +303,7 @@ function ResultsView({
   );
 }
 
-// Papers and Authors each open by default (per the per-institution `key` on
-// InstitutionView) but collapse independently, so e.g. collapsing a long
-// Papers list leaves Authors visible without scrolling past it.
+// Collapses independently, so a long Papers list can be hidden to reach Authors.
 function CollapsibleSection({
   title,
   count,
@@ -428,8 +420,7 @@ function InstitutionView({
 }
 
 function WorkView({ workId }: { workId: string }) {
-  // isPending (not isLoading): see SearchPage.tsx for why, under
-  // PersistQueryClientProvider.
+  // isPending, not isLoading: see SearchPage.tsx (PersistQueryClientProvider).
   const { data: paper, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['works', 'detail', workId],
     queryFn: () => getWork(workId),

@@ -3,8 +3,8 @@ import { applySelectionParams, filterSearch, withFilters } from './useChartFilte
 
 describe('chart filter links', () => {
   it('keeps only the filter params, dropping others like sel', () => {
-    const params = new URLSearchParams('yearFrom=2015&sel=%7B%7D&oa=open&foo=1');
-    expect(filterSearch(params)).toBe('yearFrom=2015&oa=open');
+    const params = new URLSearchParams('yearFrom=2015&sel=%7B%7D&oa=open&foo=1&scholarly=true');
+    expect(filterSearch(params)).toBe('yearFrom=2015&oa=open&scholarly=true');
   });
 
   it('adds the filters to a path, or returns the bare path when there are none', () => {

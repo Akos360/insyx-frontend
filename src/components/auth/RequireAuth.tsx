@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 
-/** Every app page needs a logged-in user; the login page sends them back here afterwards. */
+// The login page sends the user back to the requested page afterwards.
 export default function RequireAuth() {
   const { user, loading } = useAuth();
   const location = useLocation();

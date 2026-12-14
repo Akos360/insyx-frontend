@@ -4,11 +4,7 @@ import ErrorState from '../common/ErrorState';
 import { ChartSkeleton } from '../common/Skeletons';
 import './chart-status.css';
 
-/**
- * Loading / error / empty state for one chart, driven only by that chart's
- * own stats query — so a slow or failing series never blanks the other
- * charts. Renders `children` (the chart itself) once there is data.
- */
+// Driven only by this chart's own query, so a slow or failing series never blanks the others.
 export default function ChartStatus({
   query,
   empty,

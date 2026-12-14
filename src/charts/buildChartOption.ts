@@ -1,11 +1,12 @@
-// Builds ECharts options from stats pre-aggregated server-side (via Trino) —
-// the corpus is never fetched or aggregated client-side, so this scales regardless of size.
+// ECharts options from stats aggregated server-side: the corpus is never fetched client-side, so this scales with any size.
 
 export interface ThemeColors {
   text: string;
   muted: string;
   border: string;
   colors: string[];
+  // Categorical hues in a fixed, palette-validated order. series[0] is the single-series color.
+  series: string[];
 }
 
 export interface YearStat {
@@ -69,6 +70,27 @@ export interface TypePeriodStat {
   paper_count: number;
 }
 
+export interface TopicYearStat {
+  topic: string;
+  publication_year: number;
+  paper_count: number;
+  // All papers with a primary topic that year, for the share.
+  year_total: number;
+}
+
+export interface EmergingTopicStat {
+  topic: string;
+  recent: number;
+  baseline: number;
+  recent_total: number;
+  baseline_total: number;
+  recent_from: number;
+  recent_to: number;
+  baseline_from: number;
+  baseline_to: number;
+  growth: number;
+}
+
 export interface ChartStatsData {
   byYear: YearStat[];
   byField: FieldStat[];
@@ -79,6 +101,8 @@ export interface ChartStatsData {
   typePeriod: TypePeriodStat[];
   apc: ApcStat[];
   apcCitations: ApcCitationStat[];
+  topicTrends: TopicYearStat[];
+  emergingTopics: EmergingTopicStat[];
 }
 
 function axisBase(ct: ThemeColors) {
@@ -92,46 +116,104 @@ function axisBase(ct: ThemeColors) {
 
 const K = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v));
 
-// Shared by every axis name below, so they all read the same way at a glance.
 function nameStyle(ct: ThemeColors) {
   return { nameTextStyle: { color: ct.muted } };
 }
 
-function categoryPaperCountBar(rows: { label: string; paper_count: number }[], xAxisName: string, ct: ThemeColors): object {
-  const sorted = [...rows].sort((a, b) => b.paper_count - a.paper_count).slice(0, 12);
+// The running year (and any later, mistyped one) has only part of its papers,
+// so year charts shade it instead of letting it read as a drop.
+export const CURRENT_YEAR = new Date().getFullYear();
+
+// Smaller years give a share or rate too noisy to plot (one paper = 10% of a 10-paper year).
+const MIN_YEAR_PAPERS_FOR_SHARE = 30;
+
+// Shrinks for small sets (a research pool may peak at 10 papers a year) to a
+// quarter of the biggest year, so the main years still show.
+export function yearFloor(counts: number[]): number {
+  return Math.min(MIN_YEAR_PAPERS_FOR_SHARE, Math.ceil(Math.max(0, ...counts) / 4));
+}
+
+function incompleteYearsArea(years: number[], ct: ThemeColors): object {
+  const partial = years.filter((y) => y >= CURRENT_YEAR);
+  if (partial.length === 0) return {};
+  return {
+    markArea: {
+      silent: true,
+      itemStyle: { color: ct.border, opacity: 0.35 },
+      label: { color: ct.muted, fontSize: 10, position: 'insideTop', formatter: 'incomplete' },
+      data: [[{ xAxis: String(partial[0]) }, { xAxis: String(partial[partial.length - 1]) }]],
+    },
+  };
+}
+
+// Left gutter fits the category labels, capped so long names truncate.
+function labelGutter(labels: string[]): number {
+  const longest = labels.reduce((m, l) => Math.max(m, l.length), 0);
+  return Math.min(190, Math.max(48, Math.round(longest * 7) + 16));
+}
+
+interface HBarRow { label: string; value: number; tip: string }
+
+// Category bars run horizontally (long names stay readable) in one color:
+// the bar length is the value, so a color per bar would encode nothing.
+function horizontalBar(rows: HBarRow[], valueName: string, categoryName: string, ct: ThemeColors, valueAxis: object = {}): object {
   const ax = axisBase(ct);
   const ns = nameStyle(ct);
+  const gutter = labelGutter(rows.map((r) => r.label));
   return {
     backgroundColor: 'transparent',
-    grid: { left: 44, right: 28, top: 40, bottom: 64 },
+    grid: { left: gutter, right: 32, top: 32, bottom: 44 },
     xAxis: {
-      type: 'category',
-      name: xAxisName,
-      data: sorted.map((r) => r.label),
-      ...ax,
-      ...ns,
-      axisLabel: { ...ax.axisLabel, rotate: 30, interval: 0 },
+      type: 'value', name: valueName, nameLocation: 'middle', nameGap: 28, ...ax, ...ns,
+      axisLabel: { color: ct.muted, formatter: K }, ...valueAxis,
     },
-    yAxis: { type: 'value', name: 'Papers', ...ax, ...ns },
+    yAxis: {
+      type: 'category', name: categoryName, inverse: true, nameLocation: 'start',
+      data: rows.map((r) => r.label), ...ax, ...ns,
+      axisLabel: { ...ax.axisLabel, width: gutter - 14, overflow: 'truncate', interval: 0 },
+      splitLine: { show: false },
+    },
     series: [{
       type: 'bar',
-      data: sorted.map((r, i) => ({
-        value: r.paper_count,
-        itemStyle: { color: ct.colors[i % ct.colors.length], borderRadius: [3, 3, 0, 0] },
-      })),
-      barMaxWidth: 48,
+      data: rows.map((r) => r.value),
+      itemStyle: { color: ct.series[0], borderRadius: [0, 4, 4, 0] },
+      barMaxWidth: 22,
     }],
-    tooltip: { trigger: 'axis' },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => rows[(Array.isArray(params) ? params[0] : params).dataIndex].tip,
+    },
   };
+}
+
+export const MAX_CATEGORY_BARS = 12;
+
+// Shows every category: past MAX_CATEGORY_BARS the smallest fold into one
+// "Other" bar, so a growing corpus still fits and no paper drops out of the chart.
+export function withOther(rows: { label: string; paper_count: number }[]): { label: string; paper_count: number }[] {
+  const sorted = [...rows].sort((a, b) => b.paper_count - a.paper_count);
+  if (sorted.length <= MAX_CATEGORY_BARS) return sorted;
+  const rest = sorted.slice(MAX_CATEGORY_BARS - 1);
+  return [
+    ...sorted.slice(0, MAX_CATEGORY_BARS - 1),
+    { label: `Other (${rest.length})`, paper_count: rest.reduce((sum, r) => sum + r.paper_count, 0) },
+  ];
+}
+
+function categoryPaperCountBar(rows: { label: string; paper_count: number }[], categoryName: string, ct: ThemeColors): object {
+  const shown = withOther(rows.map((r) => ({ label: r.label, paper_count: Number(r.paper_count) })));
+  return horizontalBar(
+    shown.map((r) => ({ label: r.label, value: r.paper_count, tip: `${r.label}<br/>${r.paper_count.toLocaleString()} papers` })),
+    'Papers', categoryName, ct,
+  );
 }
 
 function papersByField(byField: FieldStat[], ct: ThemeColors): object {
   return categoryPaperCountBar(byField.map((f) => ({ label: f.field, paper_count: f.paper_count })), 'Field', ct);
 }
 
-// Field currently has a single value in this corpus (see WorksService.statsByType's
-// comment), so type (article/dataset/preprint/...) is the category dimension that's
-// actually informative right now.
+// Field has a single value in this corpus, so type is the informative category for now.
 function papersByType(byType: TypeStat[], ct: ThemeColors): object {
   return categoryPaperCountBar(byType.map((t) => ({ label: t.type, paper_count: t.paper_count })), 'Type', ct);
 }
@@ -148,8 +230,9 @@ function papersByYear(byYear: YearStat[], ct: ThemeColors): object {
     series: [{
       type: 'bar',
       data: sorted.map((r) => r.paper_count),
-      itemStyle: { color: ct.colors[1], borderRadius: [2, 2, 0, 0] },
+      itemStyle: { color: ct.series[0], borderRadius: [2, 2, 0, 0] },
       barMaxWidth: 32,
+      ...incompleteYearsArea(sorted.map((r) => r.publication_year), ct),
     }],
     tooltip: { trigger: 'axis' },
   };
@@ -170,14 +253,15 @@ function citationsByYear(byYear: YearStat[], ct: ThemeColors): object {
       smooth: true,
       symbol: 'circle',
       symbolSize: 5,
-      lineStyle: { color: ct.colors[0], width: 2 },
-      itemStyle: { color: ct.colors[0] },
+      lineStyle: { color: ct.series[0], width: 2 },
+      itemStyle: { color: ct.series[0] },
+      ...incompleteYearsArea(sorted.map((r) => r.publication_year), ct),
       areaStyle: {
         color: {
           type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
           colorStops: [
-            { offset: 0, color: ct.colors[0] + '55' },
-            { offset: 1, color: ct.colors[0] + '00' },
+            { offset: 0, color: ct.series[0] + '55' },
+            { offset: 1, color: ct.series[0] + '00' },
           ],
         },
       },
@@ -186,8 +270,13 @@ function citationsByYear(byYear: YearStat[], ct: ThemeColors): object {
   };
 }
 
+// Log axis: citations are heavy-tailed and a linear one flattens most papers. Log can't
+// show 0, so uncited papers are left out (chartCoverage says how many). Same-year points
+// are jittered sideways so they don't stack into one column.
 function yearVsCitations(scatter: ScatterPoint[], ct: ThemeColors): object {
-  const data = scatter.map((p) => [p.publication_year, p.cited_by_count, p.title, p.id]);
+  const data = scatter
+    .filter((p) => p.cited_by_count > 0)
+    .map((p, i) => [p.publication_year + (((i * 0.618) % 1) - 0.5) * 0.6, p.cited_by_count, p.title, p.id, p.publication_year]);
   const ax = axisBase(ct);
   return {
     backgroundColor: 'transparent',
@@ -195,14 +284,14 @@ function yearVsCitations(scatter: ScatterPoint[], ct: ThemeColors): object {
     xAxis: {
       type: 'value',
       name: 'Year',
-      min: (v: { min: number }) => v.min - 1,
-      max: (v: { max: number }) => v.max + 1,
+      min: (v: { min: number }) => Math.floor(v.min) - 1,
+      max: (v: { max: number }) => Math.ceil(v.max) + 1,
       ...ax,
       axisLabel: { color: ct.muted, formatter: (v: number) => String(v) },
       nameTextStyle: { color: ct.muted },
     },
     yAxis: {
-      type: 'value',
+      type: 'log',
       name: 'Citations',
       ...ax,
       axisLabel: { color: ct.muted, formatter: K },
@@ -211,39 +300,16 @@ function yearVsCitations(scatter: ScatterPoint[], ct: ThemeColors): object {
     series: [{
       type: 'scatter',
       data,
-      symbolSize: (d: number[]) => Math.max(6, Math.sqrt(d[1] / 400)),
-      itemStyle: { color: ct.colors[2], opacity: 0.85 },
+      symbolSize: 7,
+      itemStyle: { color: ct.series[0], opacity: 0.55 },
     }],
-    tooltip: { formatter: (p: { data: [number, number, string] }) => `${p.data[2]}<br/>${p.data[0]} · ${Number(p.data[1]).toLocaleString()} citations` },
+    tooltip: { formatter: (p: { data: [number, number, string, string, number] }) => `${p.data[2]}<br/>${p.data[4]} · ${Number(p.data[1]).toLocaleString()} citations` },
   };
 }
 
-function openAccess(oaByYear: OaYearStat[], ct: ThemeColors): object {
-  const oaCount = oaByYear.reduce((s, r) => s + Number(r.oa_count), 0);
-  const total = oaByYear.reduce((s, r) => s + Number(r.total), 0);
-  const closed = total - oaCount;
-  return {
-    backgroundColor: 'transparent',
-    series: [{
-      type: 'pie',
-      radius: ['40%', '66%'],
-      center: ['50%', '53%'],
-      data: [
-        { value: oaCount, name: 'Open Access', itemStyle: { color: ct.colors[0] } },
-        { value: closed,  name: 'Closed',       itemStyle: { color: ct.colors[3] } },
-      ].filter((d) => d.value > 0), // an empty slice (e.g. under the open-access filter) still got a label, hiding the real one
-
-      label:     { color: ct.muted, fontSize: 11 },
-      labelLine: { lineStyle: { color: ct.border } },
-    }],
-    tooltip: { trigger: 'item' },
-  };
-}
-
-// Normalised views: rates instead of raw counts, so years/types of very different
-// size compare fairly. Older papers have had longer to collect citations, so
-// citations per paper falling toward recent years is expected, not a quality signal.
-function yearLine(years: number[], values: number[], yName: string, ct: ThemeColors, color: string, extraYAxis: object = {}): object {
+// Rates instead of counts, so years of very different size compare fairly. Citations per
+// paper falling toward recent years is expected (less time to be cited), not a quality signal.
+function yearLine(years: number[], values: number[], yName: string, ct: ThemeColors, color: string, extraYAxis: object = {}, extraSeries: object = {}): object {
   const ax = axisBase(ct);
   const ns = nameStyle(ct);
   return {
@@ -259,35 +325,59 @@ function yearLine(years: number[], values: number[], yName: string, ct: ThemeCol
       symbolSize: 5,
       lineStyle: { color, width: 2 },
       itemStyle: { color },
+      ...incompleteYearsArea(years, ct),
+      ...extraSeries,
     }],
     tooltip: { trigger: 'axis' },
   };
 }
 
 function citationsPerPaperByYear(byYear: YearStat[], ct: ThemeColors): object {
-  const sorted = [...byYear].sort((a, b) => a.publication_year - b.publication_year);
+  const floor = yearFloor(byYear.map((r) => Number(r.paper_count)));
+  const sorted = byYear
+    .filter((r) => Number(r.paper_count) >= floor)
+    .sort((a, b) => a.publication_year - b.publication_year);
   return yearLine(
     sorted.map((r) => r.publication_year),
     sorted.map((r) => Math.round(Number(r.avg_citations) * 10) / 10),
-    'Citations per paper', ct, ct.colors[2],
+    'Citations per paper', ct, ct.series[0],
   );
 }
 
+function overallOaPct(oaByYear: OaYearStat[]): number {
+  const total = oaByYear.reduce((s, r) => s + Number(r.total), 0);
+  const open = oaByYear.reduce((s, r) => s + Number(r.oa_count), 0);
+  return total === 0 ? 0 : Math.round((1000 * open) / total) / 10;
+}
+
+// The dashed line is the all-years share.
 function oaShareByYear(oaByYear: OaYearStat[], ct: ThemeColors): object {
-  const sorted = [...oaByYear].sort((a, b) => a.publication_year - b.publication_year);
+  const floor = yearFloor(oaByYear.map((r) => Number(r.total)));
+  const sorted = oaByYear
+    .filter((r) => Number(r.total) >= floor)
+    .sort((a, b) => a.publication_year - b.publication_year);
+  const overall = overallOaPct(oaByYear);
   return yearLine(
     sorted.map((r) => r.publication_year),
     sorted.map((r) => Number(r.oa_pct)),
-    'Open access (%)', ct, ct.colors[0],
+    'Open access (%)', ct, ct.series[0],
     { min: 0, max: 100 },
+    {
+      markLine: {
+        silent: true,
+        symbol: 'none',
+        lineStyle: { color: ct.muted, type: 'dashed' },
+        label: { color: ct.muted, formatter: `all years: ${overall}%`, position: 'insideStartTop' },
+        data: [{ yAxis: overall }],
+      },
+    },
   );
 }
 
-// Types with very few papers give a noisy average (one highly cited dataset
-// would top the chart), so only types with enough papers are ranked.
-export const MIN_PAPERS_FOR_RATE = 10;
+// Few-paper types give a noisy average (one highly cited dataset would top the chart).
+const MIN_PAPERS_FOR_RATE = 10;
 // Higher for countries: a country with a handful of papers ranks on one or two highly cited ones.
-export const MIN_PAPERS_FOR_COUNTRY_RATE = 30;
+const MIN_PAPERS_FOR_COUNTRY_RATE = 30;
 
 function citationsPerPaperByType(byType: TypeStat[], ct: ThemeColors): object {
   return citationsPerPaperByCategory(byType.map((t) => ({ ...t, label: t.type })), 'Type', ct, MIN_PAPERS_FOR_RATE);
@@ -322,7 +412,7 @@ function citationsPerPaperByCountry(byCountry: CountryStat[], ct: ThemeColors): 
 
 function citationsPerPaperByCategory(
   categories: { label: string; paper_count: number; avg_citations: number }[],
-  xAxisName: string,
+  categoryName: string,
   ct: ThemeColors,
   minPapers: number,
 ): object {
@@ -330,43 +420,16 @@ function citationsPerPaperByCategory(
     .filter((t) => Number(t.paper_count) >= minPapers)
     .map((t) => ({ label: t.label, value: Math.round(Number(t.avg_citations) * 10) / 10, papers: Number(t.paper_count) }))
     .sort((a, b) => b.value - a.value)
-    .slice(0, 12);
-  const ax = axisBase(ct);
-  const ns = nameStyle(ct);
-  return {
-    backgroundColor: 'transparent',
-    grid: { left: 52, right: 28, top: 40, bottom: 64 },
-    xAxis: {
-      type: 'category',
-      name: xAxisName,
-      data: rows.map((r) => r.label),
-      ...ax,
-      ...ns,
-      axisLabel: { ...ax.axisLabel, rotate: 30, interval: 0 },
-    },
-    yAxis: { type: 'value', name: 'Citations per paper', ...ax, ...ns },
-    series: [{
-      type: 'bar',
-      data: rows.map((r, i) => ({
-        value: r.value,
-        itemStyle: { color: ct.colors[i % ct.colors.length], borderRadius: [3, 3, 0, 0] },
-      })),
-      barMaxWidth: 48,
-    }],
-    tooltip: {
-      trigger: 'axis',
-      formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => {
-        const r = rows[(Array.isArray(params) ? params[0] : params).dataIndex];
-        return `${r.label}<br/>${r.value} citations per paper · ${r.papers.toLocaleString()} papers`;
-      },
-    },
-  };
+    .slice(0, MAX_CATEGORY_BARS);
+  return horizontalBar(
+    rows.map((r) => ({ ...r, tip: `${r.label}<br/>${r.value} citations per paper · ${r.papers.toLocaleString()} papers` })),
+    'Citations per paper', categoryName, ct,
+  );
 }
 
 export type PeriodRange = { from: number; to: number };
 
-// Mirrors WorksService.typePeriodStats' own default when no `periods` query
-// param is sent — keep in sync if that default ever changes.
+// Mirrors the backend's default when no `periods` param is sent. Keep in sync.
 export const DEFAULT_PERIODS: PeriodRange[] = [
   { from: 2012, to: 2015 },
   { from: 2016, to: 2019 },
@@ -377,12 +440,12 @@ export function formatPeriodLabel(p: PeriodRange): string {
   return `${p.from}–${p.to}`;
 }
 
-// "YYYY-YYYY,YYYY-YYYY,..." — the shape ChartFilterDto's `periods` field expects.
+// "YYYY-YYYY,YYYY-YYYY,...", the shape the backend's `periods` param expects.
 export function encodePeriodsParam(periods: PeriodRange[]): string {
   return periods.map((p) => `${p.from}-${p.to}`).join(',');
 }
 
-/** Inverse of encodePeriodsParam; null when the param is missing or any part is malformed. */
+// Null when the param is missing or any part is malformed.
 export function decodePeriodsParam(raw: string | null): PeriodRange[] | null {
   if (!raw) return null;
   const out: PeriodRange[] = [];
@@ -395,13 +458,18 @@ export function decodePeriodsParam(raw: string | null): PeriodRange[] | null {
 }
 
 function typePeriod(rows: TypePeriodStat[], periodLabels: string[], ct: ThemeColors): object {
-  const types = [...new Set(rows.map((r) => r.type))]
-    .sort((a, b) => {
-      const totalA = rows.filter((r) => r.type === a).reduce((s, r) => s + r.paper_count, 0);
-      const totalB = rows.filter((r) => r.type === b).reduce((s, r) => s + r.paper_count, 0);
-      return totalB - totalA;
-    })
-    .slice(0, 8);
+  const totals = new Map<string, number>();
+  for (const r of rows) totals.set(r.type, (totals.get(r.type) ?? 0) + Number(r.paper_count));
+  const ranked = [...totals].sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  // At most 8 series (the categorical palette): past that, the smallest fold into a gray "Other".
+  const own = ranked.length > ct.series.length ? ranked.slice(0, ct.series.length - 1) : ranked;
+  const rest = new Set(ranked.slice(own.length));
+  const papers = (keep: (type: string) => boolean, periodIndex: number) =>
+    rows.filter((r) => keep(r.type) && r.period_index === periodIndex).reduce((sum, r) => sum + Number(r.paper_count), 0);
+  const groups = [
+    ...own.map((t, i) => ({ name: t, color: ct.series[i], keep: (type: string) => type === t })),
+    ...(rest.size > 0 ? [{ name: `Other (${rest.size})`, color: ct.muted, keep: (type: string) => rest.has(type) }] : []),
+  ];
 
   const ax = axisBase(ct);
   const ns = nameStyle(ct);
@@ -411,79 +479,54 @@ function typePeriod(rows: TypePeriodStat[], periodLabels: string[], ct: ThemeCol
     legend: { bottom: 0, textStyle: { color: ct.muted }, itemHeight: 10, itemWidth: 14 },
     xAxis: { type: 'category', name: 'Period', data: periodLabels, ...ax, ...ns },
     yAxis: { type: 'value', name: 'Papers', ...ax, ...ns },
-    series: types.map((t, i) => ({
+    series: groups.map((g) => ({
       type: 'bar',
-      name: t,
+      name: g.name,
       stack: 'type',
-      data: periodLabels.map((_, periodIndex) =>
-        rows.find((r) => r.type === t && r.period_index === periodIndex)?.paper_count ?? 0,
-      ),
-      itemStyle: { color: ct.colors[i % ct.colors.length] },
+      data: periodLabels.map((_, periodIndex) => papers(g.keep, periodIndex)),
+      itemStyle: { color: g.color },
     })),
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
   };
 }
 
-// The 3D counterpart of typePeriod — same data, rendered as echarts-gl bar3D
-// (period x type x paper_count). Shared by GraphPage's grid panel and
-// SingleChartPage's 2D/3D toggle so the two never drift apart.
-export function typePeriodBar3d(rows: TypePeriodStat[], periodLabels: string[], ct: ThemeColors): object {
-  const types = [...new Set(rows.map((r) => r.type))].slice(0, 6);
-  const bar3dData = types.flatMap((type, yi) =>
-    periodLabels.map((_, xi) => {
-      const count = rows.find((r) => r.type === type && r.period_index === xi)?.paper_count ?? 0;
-      return { value: [xi, yi, count] as [number, number, number], itemStyle: { color: ct.colors[yi % ct.colors.length] } };
-    }),
-  );
-  return {
-    backgroundColor: 'transparent',
-    grid3D: {
-      boxWidth: 180, boxDepth: 80, boxHeight: 80,
-      viewControl: { autoRotate: true, autoRotateSpeed: 6, distance: 220 },
-      light: { main: { intensity: 1.3 }, ambient: { intensity: 0.4 } },
-      axisLine:  { lineStyle: { color: ct.border } },
-      axisLabel: { color: ct.muted, fontSize: 10 },
-      splitLine: { lineStyle: { color: ct.border, opacity: 0.3 } },
-    },
-    xAxis3D: { type: 'category', data: periodLabels, name: 'Period', nameTextStyle: { color: ct.muted } },
-    yAxis3D: { type: 'category', data: types,         name: 'Type',   nameTextStyle: { color: ct.muted } },
-    zAxis3D: { type: 'value',                         name: 'Papers', nameTextStyle: { color: ct.muted } },
-    series: [{ type: 'bar3D', data: bar3dData, shading: 'lambert', label: { show: false }, emphasis: { label: { show: false } } }],
-  };
-}
-
-// Publisher vs average APC vs OA ratio — only ~6% of works carry APC data (see
-// WorksService.apcByPublisher), so bar color encodes OA ratio rather than
-// plotting a third, mostly-empty axis.
+// Only ~6% of works carry APC data. Mostly open vs closed is a second, legend-labeled
+// series rather than an unexplained color.
 function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
-  const sorted = [...rows].sort((a, b) => b.paper_count - a.paper_count).slice(0, 12);
+  const sorted = [...rows].sort((a, b) => b.avg_apc - a.avg_apc);
   const ax = axisBase(ct);
-  const oaColor = (pct: number) => {
-    const t = Math.max(0, Math.min(1, pct / 100));
-    return t > 0.5 ? ct.colors[0] : ct.colors[3];
-  };
+  const ns = nameStyle(ct);
+  const gutter = labelGutter(sorted.map((r) => r.source_name));
+  const isOpen = (r: ApcStat) => Number(r.oa_pct) >= 50;
+  const series = (name: string, color: string, keep: (r: ApcStat) => boolean) => ({
+    type: 'bar',
+    name,
+    stack: 'apc',
+    data: sorted.map((r) => (keep(r) ? Math.round(r.avg_apc) : null)),
+    itemStyle: { color, borderRadius: [0, 4, 4, 0] },
+    barMaxWidth: 22,
+  });
   return {
     backgroundColor: 'transparent',
-    grid: { left: 60, right: 28, top: 40, bottom: 90 },
+    grid: { left: gutter, right: 32, top: 40, bottom: 44 },
+    legend: { top: 4, textStyle: { color: ct.muted }, itemHeight: 10, itemWidth: 14 },
     xAxis: {
-      type: 'category',
-      name: 'Publisher',
-      data: sorted.map((r) => r.source_name),
-      ...ax,
-      nameTextStyle: { color: ct.muted },
-      axisLabel: { ...ax.axisLabel, rotate: 35, interval: 0, fontSize: 10 },
+      type: 'value', name: 'Avg. APC (USD)', nameLocation: 'middle', nameGap: 28, ...ax, ...ns,
+      axisLabel: { color: ct.muted, formatter: K },
     },
-    yAxis: { type: 'value', name: 'Avg. APC (USD)', nameTextStyle: { color: ct.muted }, ...ax },
-    series: [{
-      type: 'bar',
-      data: sorted.map((r) => ({
-        value: Math.round(r.avg_apc),
-        itemStyle: { color: oaColor(r.oa_pct), borderRadius: [3, 3, 0, 0] },
-      })),
-      barMaxWidth: 40,
-    }],
+    yAxis: {
+      type: 'category', name: 'Journal', inverse: true, nameLocation: 'start',
+      data: sorted.map((r) => r.source_name), ...ax, ...ns,
+      axisLabel: { ...ax.axisLabel, width: gutter - 14, overflow: 'truncate', interval: 0 },
+      splitLine: { show: false },
+    },
+    series: [
+      series('Mostly open access (≥ 50%)', ct.series[0], isOpen),
+      series('Mostly closed', ct.series[1], (r) => !isOpen(r)),
+    ],
     tooltip: {
       trigger: 'axis',
+      axisPointer: { type: 'shadow' },
       formatter: (params: AxisTooltipParam | AxisTooltipParam[]) => {
         const p = Array.isArray(params) ? params[0] : params;
         const r = sorted[p.dataIndex];
@@ -493,9 +536,8 @@ function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
   };
 }
 
-// Citations per APC price band (WorksService.citationsByApcBand). Median as
-// bars, mean as a line: the gap between them shows how much a few highly
-// cited papers pull each band's mean up.
+// Median as bars, mean as a line: the gap shows how much a few highly cited papers
+// pull each band's mean up.
 function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
   const sorted = [...rows].sort((a, b) => a.band_index - b.band_index);
   const ax = axisBase(ct);
@@ -510,15 +552,15 @@ function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
         name: 'Median',
         type: 'bar',
         data: sorted.map((r) => r.median_citations),
-        itemStyle: { color: ct.colors[1], borderRadius: [3, 3, 0, 0] },
+        itemStyle: { color: ct.series[0], borderRadius: [3, 3, 0, 0] },
         barMaxWidth: 48,
       },
       {
         name: 'Mean',
         type: 'line',
         data: sorted.map((r) => Math.round(r.avg_citations * 10) / 10),
-        itemStyle: { color: ct.colors[0] },
-        lineStyle: { color: ct.colors[0] },
+        itemStyle: { color: ct.series[1] },
+        lineStyle: { color: ct.series[1], width: 2 },
       },
     ],
     tooltip: {
@@ -532,7 +574,64 @@ function citationsByApcBand(rows: ApcCitationStat[], ct: ThemeColors): object {
   };
 }
 
-/** The part of ECharts' axis-tooltip callback params these formatters read. */
+// Shares, not counts: years differ hugely in size, and counts would just repeat that.
+function topicTrends(rows: TopicYearStat[], ct: ThemeColors): object {
+  const totals = new Map<number, number>();
+  for (const r of rows) totals.set(Number(r.publication_year), Number(r.year_total));
+  const floor = yearFloor([...totals.values()]);
+  const years = [...totals].filter(([, t]) => t >= floor).map(([y]) => y).sort((a, b) => a - b);
+  const size = new Map<string, number>();
+  for (const r of rows) size.set(r.topic, (size.get(r.topic) ?? 0) + Number(r.paper_count));
+  const topics = [...size].sort((a, b) => b[1] - a[1]).map(([t]) => t).slice(0, ct.series.length);
+  const count = new Map(rows.map((r) => [`${r.topic}|${r.publication_year}`, Number(r.paper_count)]));
+  const ax = axisBase(ct);
+  const ns = nameStyle(ct);
+  return {
+    backgroundColor: 'transparent',
+    // Legend on top: the full view puts its zoom slider along the bottom.
+    grid: { left: 52, right: 28, top: 72, bottom: 36 },
+    legend: { type: 'scroll', top: 0, left: 0, right: 40, textStyle: { color: ct.muted }, itemHeight: 10, itemWidth: 14, pageTextStyle: { color: ct.muted } },
+    xAxis: { type: 'category', name: 'Year', data: years.map(String), boundaryGap: false, ...ax, ...ns },
+    yAxis: { type: 'value', name: 'Share of papers (%)', ...ax, ...ns },
+    series: topics.map((topic, i) => ({
+      type: 'line',
+      name: topic,
+      data: years.map((y) => Math.round((1000 * (count.get(`${topic}|${y}`) ?? 0)) / (totals.get(y) ?? 1)) / 10),
+      showSymbol: false,
+      lineStyle: { width: 2, color: ct.series[i] },
+      itemStyle: { color: ct.series[i] },
+      emphasis: { focus: 'series' },
+    })),
+    tooltip: {
+      trigger: 'axis',
+      order: 'valueDesc',
+      valueFormatter: (v: number) => `${v}%`,
+    },
+  };
+}
+
+// Log axis from 1x: bar length is the growth itself, and one runaway topic doesn't flatten the rest.
+function emergingTopics(rows: EmergingTopicStat[], ct: ThemeColors): object {
+  const first = rows[0];
+  const recent = first ? `${first.recent_from}–${first.recent_to}` : '';
+  const base = first ? `${first.baseline_from}–${first.baseline_to}` : '';
+  const pct = (n: number, total: number) => (Math.round((1000 * Number(n)) / Math.max(1, Number(total))) / 10).toString();
+  const bars = rows.map((r) => {
+    const g = Math.round(Number(r.growth) * 10) / 10;
+    return {
+      label: r.topic,
+      value: g,
+      tip: `${r.topic}<br/>${pct(r.recent, r.recent_total)}% of papers in ${recent} vs ${pct(r.baseline, r.baseline_total)}% in ${base} (×${g})`
+        + `<br/>${Number(r.recent).toLocaleString()} vs ${Number(r.baseline).toLocaleString()} papers`,
+    };
+  });
+  return horizontalBar(bars, first ? `Share growth, ${recent} vs ${base}` : 'Share growth', 'Topic', ct, {
+    type: 'log', logBase: 2, min: 1,
+    axisLabel: { color: ct.muted, formatter: (v: number) => `×${v}` },
+  });
+}
+
+// The part of ECharts' axis-tooltip params these formatters read.
 type AxisTooltipParam = { dataIndex: number };
 
 export function buildChartOption(
@@ -547,7 +646,6 @@ export function buildChartOption(
     case 'papers-by-year':    return papersByYear(data.byYear, ct);
     case 'citations-by-year': return citationsByYear(data.byYear, ct);
     case 'year-vs-citations': return yearVsCitations(data.scatter, ct);
-    case 'open-access':       return openAccess(data.oaByYear, ct);
     case 'type-period':       return typePeriod(data.typePeriod, periodLabels, ct);
     case 'apc-by-publisher':  return apcByPublisher(data.apc, ct);
     case 'citations-by-apc':  return citationsByApcBand(data.apcCitations, ct);
@@ -556,6 +654,8 @@ export function buildChartOption(
     case 'papers-by-country': return papersByCountry(data.byCountry, ct);
     case 'citations-per-paper-by-country': return citationsPerPaperByCountry(data.byCountry, ct);
     case 'oa-share-by-year':  return oaShareByYear(data.oaByYear, ct);
+    case 'topic-trends':      return topicTrends(data.topicTrends, ct);
+    case 'emerging-topics':   return emergingTopics(data.emergingTopics, ct);
     default:                  return papersByField(data.byField, ct);
   }
 }
@@ -568,15 +668,16 @@ export function makeThemeColors(isDark: boolean): ThemeColors {
     colors: isDark
       ? ['#cbf7ed', '#8ea8c3', '#6aaccc', '#406e8e', '#4a7fa8']
       : ['#23395b', '#406e8e', '#6aaccc', '#8ea8c3', '#9db5ca'],
+    // Validated categorical order: light passes on white (legend and tooltips give contrast
+    // relief), dark passes on the #141A21 panel.
+    series: isDark
+      ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
+      : ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
   };
 }
 
-/**
- * How many papers one chart actually covers, for the caption under it. Most
- * charts cover the whole (filtered) corpus, but the APC charts only see works
- * with APC data, the publisher chart only its top publishers, and the scatter
- * a random sample.
- */
+// Papers one chart covers, for its caption. Most cover the filtered corpus, but APC charts
+// see only works with APC data, the publisher chart its top publishers, the scatter a sample.
 export function chartCoverage(chartId: string, data: ChartStatsData): string {
   const sum = (rows: { paper_count: number }[]) => rows.reduce((s, r) => s + Number(r.paper_count), 0);
   switch (chartId) {
@@ -585,7 +686,18 @@ export function chartCoverage(chartId: string, data: ChartStatsData): string {
     case 'papers-by-country':
     case 'citations-per-paper-by-country':
       return `${sum(data.byYear).toLocaleString()} papers (a paper counts for every country of its authors' institutions)`;
-    case 'year-vs-citations': return `random sample of ${data.scatter.length.toLocaleString()} papers`;
+    case 'year-vs-citations': {
+      const uncited = data.scatter.filter((p) => p.cited_by_count <= 0).length;
+      return `random sample of ${data.scatter.length.toLocaleString()} papers (${uncited.toLocaleString()} uncited not shown on the log scale)`;
+    }
+    case 'topic-trends': {
+      const years = new Map(data.topicTrends.map((r) => [r.publication_year, Number(r.year_total)]));
+      return `${[...years.values()].reduce((s, n) => s + n, 0).toLocaleString()} papers with a primary topic, ${CURRENT_YEAR} and later left out`;
+    }
+    case 'emerging-topics': {
+      const r = data.emergingTopics[0];
+      return r ? `${(Number(r.recent_total) + Number(r.baseline_total)).toLocaleString()} papers with a primary topic in ${r.baseline_from}–${r.recent_to}` : '';
+    }
     default:                  return `${sum(data.byYear).toLocaleString()} papers`;
   }
 }

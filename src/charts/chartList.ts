@@ -1,28 +1,46 @@
 export interface ChartMeta {
   id: string;
   title: string;
-  /** Uses echarts-gl (3D); only rendered in GraphPage. */
-  is3d?: boolean;
+  // One line under the chart on how to read it, where it's easy to misread.
+  note?: string;
 }
 
 export const CHART_LIST: ChartMeta[] = [
-  // First entry is the default shown on Overview (GraphPreview) and the
-  // fallback for /graph/:chartId — keep it first deliberately.
-  { id: 'citations-by-year',  title: 'Citations by Year Published' },
+  // Keep first: it is the Overview default and the fallback for /graph/:chartId.
+  {
+    id: 'topic-trends',
+    title: 'Topic Trends',
+    note: "Each topic's share of its year's papers, so years of very different size compare fairly. Last 25 years unless a year range is set.",
+  },
+  {
+    id: 'emerging-topics',
+    title: 'Emerging Topics',
+    note: 'Growth of a topic’s share of papers: the last 3 complete years against the 5 before. Only topics with 20+ recent papers.',
+  },
+  { id: 'papers-by-year',     title: 'Papers by Year' },
+  { id: 'oa-share-by-year',   title: 'Open Access Share by Year', note: 'Years with fewer than 30 papers are left out: their share is mostly noise.' },
+  { id: 'citations-per-paper-by-country', title: 'Citations per Paper by Country' },
+  { id: 'citations-by-apc',   title: 'Citations by APC Price' },
+  {
+    id: 'citations-per-paper-by-year',
+    title: 'Citations per Paper by Year',
+    note: 'Older papers have had longer to collect citations, so recent years are expected to be lower. Years with fewer than 30 papers are left out.',
+  },
+  { id: 'papers-by-country',  title: 'Papers by Country' },
   { id: 'papers-by-field',    title: 'Papers by Field' },
   { id: 'papers-by-type',     title: 'Papers by Publication Type' },
-  { id: 'papers-by-year',     title: 'Papers by Year' },
-  { id: 'year-vs-citations',  title: 'Year vs. Citations' },
-  { id: 'open-access',        title: 'Open Access' },
-  { id: 'apc-by-publisher',   title: 'Average APC by Publisher' },
-  { id: 'citations-by-apc',   title: 'Citations by APC Price' },
-  { id: 'citations-per-paper-by-year', title: 'Citations per Paper by Year' },
   { id: 'citations-per-paper-by-type', title: 'Citations per Paper by Type' },
-  { id: 'oa-share-by-year',   title: 'Open Access Share by Year' },
-  { id: 'papers-by-country',  title: 'Papers by Country' },
-  { id: 'citations-per-paper-by-country', title: 'Citations per Paper by Country' },
-  // Field currently has only one value in this corpus — grouped by
-  // publication type instead, which actually varies. Swap back to field
-  // once the corpus covers more than one field (see WorksService.typePeriodStats).
-  { id: 'type-period',        title: 'Publication Type by Period', is3d: true },
+  // Grouped by type, since field has one value in this corpus. Swap back once it has more.
+  { id: 'type-period',        title: 'Publication Type by Period' },
+  { id: 'apc-by-publisher',   title: 'Average APC by Journal' },
+  {
+    id: 'year-vs-citations',
+    title: 'Year vs. Citations',
+    note: 'Log scale: each dot is one randomly sampled paper.',
+  },
+  {
+    id: 'citations-by-year',
+    title: 'Citations by Year Published',
+    note: 'Total citations mostly follow how many papers a year has and how long they have had to be cited.',
+  },
 ];

@@ -27,8 +27,7 @@ export default function GlobePage() {
         </Suspense>
       </div>
 
-      {/* Tracks the panel's left edge (see globe-page.css) so the same
-          button both opens it (closed state) and closes it (open state). */}
+      {/* Tracks the panel's left edge, so one button both opens and closes it. */}
       <div className={`globePanelToggleWrap${isPanelOpen ? " globePanelToggleWrapOpen" : ""}`}>
         <SidebarToggle
           open={isPanelOpen}

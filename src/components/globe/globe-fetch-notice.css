@@ -1,5 +1,4 @@
-/* Top-left is free — MapLibre's and our own controls are all top-right,
-   the legend bottom-left (see MapGlobe.css). */
+/* Top-left is free: controls are top-right, the legend bottom-left. */
 .globeFetchNotice {
   position: absolute;
   top: 10px;

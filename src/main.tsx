@@ -7,18 +7,18 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { createPersistedQueryClient } from "./lib/queryPersist";
 import { registerSW } from "virtual:pwa-register";
 
-// autoUpdate mode: once a new service worker takes control after a redeploy,
-// this reloads the page so the tab runs the new bundle instead of the old one.
-// No-op where service workers aren't available (plain-http non-localhost hosts).
-// The browser only checks for a new service worker on a full page load, which a
-// single-page app rarely does, so an open tab stayed on the old bundle after a
-// deploy. Check every 15 minutes and whenever the tab becomes visible again.
+// Reloads the tab once a new service worker takes control after a redeploy (no-op without SW support).
+// Browsers only check for a new worker on a full page load, which an SPA rarely does,
+// so also check every 15 minutes and whenever the tab becomes visible.
 const SW_CHECK_MS = 15 * 60 * 1000;
 registerSW({
   immediate: true,
   onRegisteredSW(_url, registration) {
     if (!registration) return;
-    const check = () => { registration.update().catch(() => { /* offline: try again next time */ }); };
+    const check = () => {
+      // Offline: try again next time.
+      registration.update().catch(() => {});
+    };
     setInterval(check, SW_CHECK_MS);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') check();
@@ -26,9 +26,8 @@ registerSW({
   },
 });
 
-// After a redeploy an old tab can request a lazy chunk that no longer exists
-// (filenames are content-hashed). Reload once to pick up the new index.html;
-// the timestamp guard stops a reload loop if the chunk is really missing.
+// After a redeploy an old tab can request a content-hashed lazy chunk that no longer exists.
+// Reload once for the new index.html; the timestamp guard stops a loop if it is really missing.
 window.addEventListener('vite:preloadError', () => {
   const last = Number(sessionStorage.getItem('chunkReloadAt') ?? 0);
   if (Date.now() - last > 10_000) {

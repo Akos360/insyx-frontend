@@ -8,13 +8,12 @@ import "./research-widgets.css";
 type Item = {
   kind: ResearchItemKind;
   refId: string;
-  /** Title / name shown in the research's lists. */
+  // Shown in the research's lists.
   label: string;
 };
 
 type Props = Item | { items: Item[] };
 
-/** "Add to research" popover for a paper, author or institution page, or for a selection of rows. */
 export default function AddToResearchButton(props: Props) {
   const items = "items" in props ? props.items : [props];
   const [open, setOpen] = useState(false);

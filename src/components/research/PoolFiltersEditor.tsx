@@ -1,4 +1,5 @@
 import type { ResearchFilters } from "../../api/research";
+import { SCHOLARLY_HINT } from "../../api/works";
 
 type Props = {
   value: ResearchFilters;
@@ -12,7 +13,7 @@ function yearOrUndefined(raw: string): number | undefined {
   return raw !== "" && Number.isInteger(n) ? n : undefined;
 }
 
-/** The live filter half of a research pool: every paper matching these is in the pool. */
+// The live filter half of a research pool: every matching paper is in the pool.
 export default function PoolFiltersEditor({ value, onChange, fields, domains = [] }: Props) {
   const set = (patch: Partial<ResearchFilters>) => onChange({ ...value, ...patch });
   return (
@@ -62,6 +63,10 @@ export default function PoolFiltersEditor({ value, onChange, fields, domains = [
           <option value="open">Open only</option>
           <option value="closed">Closed only</option>
         </select>
+      </label>
+      <label className="uiCheck poolFilter" title={SCHOLARLY_HINT}>
+        <input type="checkbox" checked={value.scholarly ?? false} onChange={(e) => set({ scholarly: e.target.checked || undefined })} />
+        <span>Scholarly works only</span>
       </label>
     </div>
   );

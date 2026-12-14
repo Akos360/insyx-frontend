@@ -18,7 +18,6 @@ vi.mock("../../api/works", async () => {
   };
 });
 vi.mock("../../theme/useTheme", () => ({ useTheme: () => ({ theme: "light" }) }));
-vi.mock("echarts-gl", () => ({}));
 vi.mock("echarts-for-react", () => ({ default: () => <div data-testid="chart" /> }));
 
 function renderChart(chartId: string) {

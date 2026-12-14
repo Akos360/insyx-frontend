@@ -2,9 +2,7 @@ import type { WorkDetail } from "../api/works";
 import { humanizeAuthors } from "./authorNames";
 import { doiUrl, bareDoi } from "./doi";
 
-// "First Middle Last" -> "Last, First Middle" — BibTeX's own author-name
-// convention, authors joined with " and ". A single-token name (no space)
-// is left as-is rather than guessed at.
+// "First Middle Last" -> "Last, First Middle". A single-token name is left as-is.
 function toBibTexName(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length < 2) return name.trim();
@@ -20,14 +18,12 @@ function splitAuthors(rawAuthors: string | null): string[] {
     .filter(Boolean);
 }
 
-// A short, stable citation key: first author's last name + year — not
-// guaranteed globally unique, but that's true of most auto-generated BibTeX
-// keys; the user can always rename it before using it in their own .bib file.
-/** Only the fields an entry uses, so the research export can pass its lighter rows. */
+// Only the fields an entry uses, so the research export can pass its lighter rows.
 export type BibTeXSource = Pick<WorkDetail, "title" | "authors" | "source_name" | "doi" | "oa_url"> & {
   publication_year: number | null;
 };
 
+// Last name + year: not unique, so buildBibTeXFile suffixes repeats.
 function bibtexKey(paper: BibTeXSource): string {
   const firstAuthor = splitAuthors(paper.authors)[0];
   const lastName = firstAuthor?.split(/\s+/).pop();
@@ -35,14 +31,11 @@ function bibtexKey(paper: BibTeXSource): string {
   return `${slug}${paper.publication_year ?? ""}`;
 }
 
-// Braces have structural meaning in BibTeX field values (they mark a
-// case-preserved span) — stripped here rather than escaped, since a title
-// containing literal braces is rare and this keeps the output simple.
+// Braces are structural in BibTeX values; stripped rather than escaped since literal ones are rare.
 function escapeBibTex(value: string): string {
   return value.replace(/[{}]/g, "");
 }
 
-/** Builds a BibTeX @article entry from a paper's detail, for the paper page's "Cite" action. */
 export function buildBibTeX(paper: BibTeXSource): string {
   const authors = splitAuthors(paper.authors).map(toBibTexName).join(" and ");
   const fields: Array<[string, string | undefined]> = [
@@ -50,8 +43,7 @@ export function buildBibTeX(paper: BibTeXSource): string {
     ["author", authors || undefined],
     ["year", paper.publication_year ? String(paper.publication_year) : undefined],
     ["journal", paper.source_name ?? undefined],
-    // BibTeX's `doi` field conventionally holds just the bare identifier —
-    // `url` is where the full link goes.
+    // `doi` holds the bare identifier; the full link goes in `url`.
     ["doi", paper.doi ? bareDoi(paper.doi) : undefined],
     ["url", paper.doi ? doiUrl(paper.doi) : (paper.oa_url ?? undefined)],
   ];
@@ -61,10 +53,7 @@ export function buildBibTeX(paper: BibTeXSource): string {
   return `@article{${bibtexKey(paper)},\n${lines.join(",\n")}\n}`;
 }
 
-/**
- * Many entries in one .bib file. Auto keys (last name + year) can collide;
- * repeats get a, b, c... so every key stays unique and LaTeX can cite each one.
- */
+// Repeated keys get a, b, c... so every entry stays citable.
 export function buildBibTeXFile(papers: BibTeXSource[]): string {
   const seen = new Map<string, number>();
   return papers

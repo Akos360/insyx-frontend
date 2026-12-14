@@ -7,12 +7,11 @@ import "./ChartSelectionContent.css";
 type Props = {
   selection: ChartSelection;
   onOpenFullView: () => void;
-  /** Applies a category selection as the shared chart filters; omitted = no button. */
+  // Applies the selection as the shared chart filters; omitted hides the button.
   onFilterCharts?: (searchParams: Record<string, string>) => void;
 };
 
-/** The title/meta/button content shared by the floating toast (GraphPage grid)
- * and the inline sidebar panel (SingleChartPage) — only the shell differs. */
+// Shared by the GraphPage toast and the SingleChartPage sidebar panel; only the shell differs.
 export default function ChartSelectionContent({ selection, onOpenFullView, onFilterCharts }: Props) {
   const workId = selection.kind === "work" ? selection.workId : undefined;
   const { data: work } = useQuery({

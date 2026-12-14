@@ -9,7 +9,7 @@ import {
   LuFileX,
   LuFolderPlus,
 } from "react-icons/lu";
-import { searchWorks, getWorkFields, getWorkDomains, buildExportCsvUrl, type WorksQuery } from "../../api/works";
+import { searchWorks, getWorkFields, getWorkDomains, buildExportCsvUrl, SCHOLARLY_HINT, type WorksQuery } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
 import { fieldColorVar } from "../../utils/fieldColor";
 import { toggleSort, encodeSorts, decodeSorts, type SortSpec } from "../../utils/multiSort";
@@ -40,9 +40,7 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "authors", label: "Authors" },
 ];
 
-// Order doubles as the visual column order — Title first (and left
-// unsized, see .searchThTitle), then Field/Year/Citations clustered
-// together on the right next to OA, so Title gets all the leftover room.
+// Also the column order: Title first and unsized (see .searchThTitle), so it gets the leftover room.
 const cols: { key: SortKey; label: string; num?: boolean }[] = [
   { key: "title", label: "Title" },
   { key: "field", label: "Field" },
@@ -80,11 +78,8 @@ function SearchSkeletonRows() {
 const SORT_KEYS = SORT_OPTIONS.map((o) => o.key);
 
 export default function SearchPage() {
-  // Read once on mount — a graph click ("Open in Full View") deep-links here
-  // with these pre-applied, e.g. /search?field=Computer+Science, and a
-  // copied/bookmarked /search URL reproduces the exact same filtered,
-  // sorted, paginated view. Kept in sync afterwards by the effect below,
-  // which mirrors current state back into the URL.
+  // Read once on mount: chart clicks deep-link here (e.g. /search?field=Computer+Science),
+  // and a shared URL reproduces the same view.
   const [initialParams, setSearchParams] = useSearchParams();
 
   const [offset, setOffset] = useState(() => {
@@ -102,8 +97,9 @@ export default function SearchPage() {
   const [yearFrom, setYearFrom] = useState(() => initialParams.get("yearFrom") ?? "");
   const [yearTo, setYearTo] = useState(() => initialParams.get("yearTo") ?? "");
   const [oaOnly, setOaOnly] = useState(() => initialParams.get("is_oa") === "true");
+  const [scholarlyOnly, setScholarlyOnly] = useState(() => initialParams.get("scholarly") === "true");
   const [moreFiltersOpen, setMoreFiltersOpen] = useState(() =>
-    Boolean(initialParams.get("domain") || initialParams.get("yearFrom") || initialParams.get("yearTo") || initialParams.get("is_oa")),
+    Boolean(initialParams.get("domain") || initialParams.get("yearFrom") || initialParams.get("yearTo") || initialParams.get("is_oa") || initialParams.get("scholarly")),
   );
   const [sorts, setSorts] = useState<SortSpec<SortKey>[]>(() =>
     decodeSorts(initialParams.get("sortBy"), initialParams.get("sortDir"), SORT_KEYS, [{ key: "citedByCount", dir: "desc" }]),
@@ -111,15 +107,9 @@ export default function SearchPage() {
 
   const navigate = useNavigate();
 
-  // Debounced so every keystroke doesn't hit the lakehouse. The offset reset
-  // happens in the SAME callback (not a separate effect watching
-  // debouncedQuery) so both state updates land in one render — a separate
-  // effect would commit the new debouncedQuery with the stale offset first,
-  // firing one wasted request before the follow-up effect reset it to 0.
-  // Skipped on the very first run: debouncedQuery/offset are already
-  // consistent from their own URL-restoring initializers, and firing this
-  // unconditionally on mount would reset a non-zero offset restored from a
-  // shared/bookmarked URL back to 0.
+  // Debounced so every keystroke doesn't hit the lakehouse.
+  // Offset resets in the same callback as each filter update: a separate effect would fire
+  // one wasted request with the stale offset. Skipped on mount, so a URL-restored offset survives.
   const isFirstQueryRun = useRef(true);
   useEffect(() => {
     if (isFirstQueryRun.current) {
@@ -138,9 +128,7 @@ export default function SearchPage() {
     getWorkDomains().then(setDomains).catch(() => {});
   }, []);
 
-  // Mirrors current filter/sort/paging state into the URL (replacing, not
-  // pushing, history entries) so the address bar is always a shareable
-  // snapshot of what's on screen.
+  // Mirrors state into the URL with replace, so the address bar is always shareable.
   useEffect(() => {
     const isDefaultSort = sorts.length === 1 && sorts[0].key === "citedByCount" && sorts[0].dir === "desc";
     const { sortBy, sortDir } = encodeSorts(sorts);
@@ -152,6 +140,7 @@ export default function SearchPage() {
         yearFrom,
         yearTo,
         is_oa: oaOnly,
+        scholarly: scholarlyOnly,
         sortBy: isDefaultSort ? undefined : sortBy,
         sortDir: isDefaultSort ? undefined : sortDir,
         pageSize: pageSize === DEFAULT_PAGE_SIZE ? undefined : pageSize,
@@ -159,7 +148,7 @@ export default function SearchPage() {
       }),
       { replace: true },
     );
-  }, [debouncedQuery, fieldFilter, domainFilter, yearFrom, yearTo, oaOnly, sorts, pageSize, offset, setSearchParams]);
+  }, [debouncedQuery, fieldFilter, domainFilter, yearFrom, yearTo, oaOnly, scholarlyOnly, sorts, pageSize, offset, setSearchParams]);
 
   const queryParams: WorksQuery = {
     search: debouncedQuery || undefined,
@@ -168,18 +157,13 @@ export default function SearchPage() {
     yearFrom: toFiniteNumber(yearFrom),
     yearTo: toFiniteNumber(yearTo),
     is_oa: oaOnly || undefined,
+    scholarly: scholarlyOnly || undefined,
     limit: pageSize,
     offset,
     ...encodeSorts(sorts),
   };
-  // isPending (not isLoading): with PersistQueryClientProvider, a query
-  // whose persisted answer is still being restored from IndexedDB is
-  // "pending" but not yet "fetching" — isLoading (isPending && isFetching)
-  // would be false during that window, showing the empty "No works found"
-  // state for a moment before the skeleton/restored data appears.
-  // isPlaceholderData: a page/filter/sort change keeps the previous rows on
-  // screen (placeholderData) while the new key loads — shown as the progress
-  // bar plus dimmed rows rather than a skeleton flash.
+  // isPending, not isLoading: during the IndexedDB restore isLoading is false and would flash "No works found".
+  // isPlaceholderData: a page/filter/sort change keeps the old rows dimmed instead of a skeleton flash.
   const { data, isPending: loading, isError, isFetching, isPlaceholderData, refetch } = useQuery({
     queryKey: ['works', 'search', queryParams],
     queryFn: () => searchWorks(queryParams),
@@ -202,6 +186,7 @@ export default function SearchPage() {
     setYearFrom("");
     setYearTo("");
     setOaOnly(false);
+    setScholarlyOnly(false);
   }
 
   function clearAllFilters() {
@@ -211,7 +196,7 @@ export default function SearchPage() {
     clearMoreFilters();
   }
 
-  const moreFiltersActiveCount = [domainFilter, yearFrom, yearTo, oaOnly].filter(Boolean).length;
+  const moreFiltersActiveCount = [domainFilter, yearFrom, yearTo, oaOnly, scholarlyOnly].filter(Boolean).length;
   const hasAnyFilter = Boolean(query || fieldFilter || moreFiltersActiveCount);
 
   const exportUrl = buildExportCsvUrl({
@@ -221,6 +206,7 @@ export default function SearchPage() {
     yearFrom: toFiniteNumber(yearFrom),
     yearTo: toFiniteNumber(yearTo),
     is_oa: oaOnly || undefined,
+    scholarly: scholarlyOnly || undefined,
     ...encodeSorts(sorts),
   });
 
@@ -240,6 +226,7 @@ export default function SearchPage() {
           yearFrom: from,
           yearTo: to,
           is_oa: oaOnly ? true : undefined,
+          scholarly: scholarlyOnly || undefined,
         },
       });
       navigate(`/research/${r.id}?tab=papers`);
@@ -394,6 +381,18 @@ export default function SearchPage() {
               <span>Open Access only</span>
             </label>
 
+            <label className="uiCheck searchOaCheck" title={SCHOLARLY_HINT}>
+              <input
+                type="checkbox"
+                checked={scholarlyOnly}
+                onChange={(e) => {
+                  setOffset(0);
+                  setScholarlyOnly(e.target.checked);
+                }}
+              />
+              <span>Scholarly works only</span>
+            </label>
+
             {moreFiltersActiveCount > 0 && (
               <button type="button" className="uiBtn uiBtnGhost" onClick={clearMoreFilters}>
                 <LuX aria-hidden="true" />
@@ -499,7 +498,7 @@ export default function SearchPage() {
                       </td>
                       <td className="searchTd searchTdTitle">
                         <div className="searchRowTitle">
-                          {/* stopPropagation: the row's own click handler would navigate a second time. */}
+                          {/* stopPropagation: the row's own click handler would navigate again. */}
                           <Link to={`/paper/${w.id}`} className="searchRowLink" onClick={(e) => e.stopPropagation()}>
                             <Highlight text={w.title} query={debouncedQuery} />
                           </Link>

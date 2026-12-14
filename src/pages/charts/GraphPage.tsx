@@ -1,4 +1,3 @@
-import 'echarts-gl';
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -9,13 +8,12 @@ import ChartSelectionToast from '../../components/common/ChartSelectionToast';
 import { useTheme } from '../../theme/useTheme';
 import { CHART_LIST } from '../../charts/chartList';
 import {
-  buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
-  type ChartStatsData,
+  buildChartOption, makeThemeColors, type ChartStatsData,
 } from '../../charts/buildChartOption';
 import { interpretChartClick, type ChartSelection, type EChartsClickParams } from '../../charts/chartSelection';
 import { useWorksStats, CHART_SERIES } from '../../charts/useWorksStats';
 import { useChartFilters, withFilters } from '../../charts/useChartFilters';
-import { getWorkFields } from '../../api/works';
+import { getWorkFields, SCHOLARLY_HINT } from '../../api/works';
 import './graph-page.css';
 
 const SEL_PARAM = 'sel';
@@ -57,31 +55,25 @@ export default function GraphPage() {
     setSearchParams(copy, { replace: true });
   }
 
-  // Every 2D chart comes from buildChartOption, so a chart added to CHART_LIST
-  // shows up here without a second list to keep in sync.
+  // Built from CHART_LIST, so a new chart shows up here without a second list.
   const optionById = useMemo(() => {
     const ct = makeThemeColors(theme === 'dark');
     const out: Record<string, object> = {};
     for (const c of CHART_LIST) out[c.id] = buildChartOption(c.id, data, ct);
-    // Rendered via the echarts-gl import above. Not click-wired (see panels
-    // below) — its 3D click params don't map onto the 2D interpretChartClick
-    // cases, and publication type isn't a /search filter (yet) anyway. Always
-    // the default periods here — editing periods is a SingleChartPage-only
-    // (full view) feature.
-    out['type-period'] = typePeriodBar3d(data.typePeriod, DEFAULT_PERIODS.map(formatPeriodLabel), ct);
     return out;
   }, [data, theme]);
 
   const s = { height: '100%', width: '100%' };
 
-  const tallChartIds = new Set(['open-access', 'type-period']);
-  // Not click-selectable: publication type and publisher aren't /search
-  // filters (yet), and type-period's grid panel is the 3D variant anyway.
-  const clickableChartIds = new Set(['papers-by-field', 'papers-by-year', 'citations-by-year', 'year-vs-citations', 'open-access']);
+  // Charts with a legend under the plot need the extra height.
+  const tallChartIds = new Set(['topic-trends', 'type-period']);
+  // Others aren't click-selectable: publication type, topic and journal aren't /search filters.
+  const clickableChartIds = new Set(['papers-by-field', 'papers-by-year', 'citations-by-year', 'year-vs-citations']);
   const panels = CHART_LIST.map((c) => ({
     key: c.id,
     chartId: c.id,
     title: c.title,
+    note: c.note,
     option: optionById[c.id],
     tall: tallChartIds.has(c.id),
   }));
@@ -144,6 +136,14 @@ export default function GraphPage() {
             <option value="open">Open access</option>
             <option value="closed">Closed access</option>
           </select>
+          <label className="uiCheck graphScholarlyCheck" title={SCHOLARLY_HINT}>
+            <input
+              type="checkbox"
+              checked={chartFilters.scholarly}
+              onChange={(e) => chartFilters.setScholarly(e.target.checked)}
+            />
+            <span>Scholarly works only</span>
+          </label>
           {fields.length > 1 && (
             <select
               className="graphFilterSelect"
@@ -165,7 +165,7 @@ export default function GraphPage() {
         {visiblePanels.length === 0 && (
           <div className="graphEmptyState">No charts match “{query}”.</div>
         )}
-        {visiblePanels.map(({ key, chartId, title, option, tall }) => (
+        {visiblePanels.map(({ key, chartId, title, note, option, tall }) => (
           <div key={key} className={`graphPanel${tall ? ' graphPanel--tall' : ''}`}>
             <div className="graphPanelHeader">
               <span>{title}</span>
@@ -173,6 +173,7 @@ export default function GraphPage() {
                 <BsArrowsAngleExpand size={10} />
               </Link>
             </div>
+            {note && <div className="graphPanelNote">{note}</div>}
             <div className="graphPanelBody">
               <ChartStatus query={queries[CHART_SERIES[chartId]]} empty={data[CHART_SERIES[chartId]].length === 0}>
                 <ReactECharts

@@ -128,8 +128,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* Boxed off from the chart body below, so the title reads as its own
-     strip rather than floating text over the plot. */
+  /* Boxed off so the title reads as its own strip, not text over the plot. */
   background: var(--app-surface-strong);
   border-bottom: 1px solid var(--app-border);
 }
@@ -157,6 +156,13 @@
   color: var(--app-text);
 }
 
+.graphPanelNote {
+  padding: 0 14px 4px;
+  font-size: 0.7rem;
+  line-height: 1.35;
+  color: var(--app-text-muted);
+}
+
 .graphPanelBody {
   flex: 1;
   min-height: 0;
@@ -164,8 +170,7 @@
   align-items: stretch;
 }
 
-/* @container reacts to .appShellContent's actual width, not the raw window
-   — see app-shell.css */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css). */
 @container (max-width: 1024px) {
   .graphGrid {
     grid-template-columns: 1fr;
@@ -184,4 +189,8 @@
   .graphPanel--tall {
     min-height: 380px;
   }
+}
+.graphScholarlyCheck {
+  white-space: nowrap;
+  font-size: 14px;
 }

@@ -430,8 +430,7 @@
   border-color: rgba(100, 200, 120, 0.3);
 }
 
-/* ─── Responsive (reacts to .appShellContent's actual width, not the raw
-   window — see app-shell.css) ────────────────────────────────────────── */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css). */
 
 @container (max-width: 1024px) {
   .globePanel {

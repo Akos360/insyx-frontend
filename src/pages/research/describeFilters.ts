@@ -1,6 +1,6 @@
 import type { ResearchFilters } from "../../api/research";
 
-/** One-line human summary of a pool's filters, e.g. `"llm" · AI · 2018–2022 · open access`. */
+// One-line summary of a pool's filters, e.g. `"llm" · AI · 2018–2022 · open access`.
 export function describeFilters(f: ResearchFilters): string {
   const parts: string[] = [];
   if (f.search) parts.push(`"${f.search}"`);
@@ -11,7 +11,7 @@ export function describeFilters(f: ResearchFilters): string {
   return parts.join(" · ") || "none";
 }
 
-/** True when no filter is set, i.e. the pool would be hand-picked papers only. */
+// True when no filter is set, i.e. the pool would be hand-picked papers only.
 export function isEmptyFilters(f: ResearchFilters | null | undefined): boolean {
   return !f || Object.values(f).every((v) => v === undefined || v === "");
 }

@@ -6,10 +6,8 @@ import { AuthProvider } from "./auth/AuthContext";
 import RequireAuth from "./components/auth/RequireAuth";
 import ErrorBoundary from "./components/common/ErrorBoundary";
 
-// Every page is its own chunk, so the first load only carries the shell and the
-// page being opened — not ECharts/echarts-gl/MapLibre for pages never visited.
-// Routes inside AppShell suspend into its <Suspense> around <Outlet/>; the one
-// around <Routes> below only catches the pages rendered outside the shell.
+// One chunk per page, so the first load skips ECharts/MapLibre for pages never visited.
+// Pages inside AppShell suspend into its own <Suspense>; the one below only covers pages outside it.
 const HomePage = lazy(() => import("./pages/home/HomePage"));
 const ForgotPasswordPage = lazy(() => import("./pages/home/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/home/ResetPasswordPage"));

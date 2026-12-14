@@ -10,8 +10,7 @@ React SPA for Insyx — a Science-of-Science Explorer. Allows browsing, searchin
 - `React Router v7` — client-side routing
 - `TanStack React Query` — async data fetching and caching
 - `Axios` — HTTP client
-- `ECharts` (`echarts-for-react`) — 2D interactive charts
-- `echarts-gl` — 3D charts (bar3D, surface3D, scatter3D)
+- `ECharts` (`echarts-for-react`) — interactive charts
 - `MapLibre GL JS` — vector tile globe with full zoom quality; 3D institution bars (fill-extrusion) and a 2D country choropleth
 - `world-atlas` + `topojson-client` — low-res country boundary geometry for the 2D choropleth; `i18n-iso-countries` bridges its numeric country IDs to our alpha-2 `country_code`
 - `React Icons` (`react-icons/lu`, Lucide set) — icon library for the redesigned app shell/pages
@@ -22,7 +21,7 @@ React SPA for Insyx — a Science-of-Science Explorer. Allows browsing, searchin
 
 ## Authentication
 
-Login, registration, "forgot password", and Google sign-in all live on `/` (and `/forgot-password`, `/reset-password`). Sessions are httpOnly cookies set by the backend — the frontend never touches the token directly; `AuthContext`/`useAuth` (`src/auth/`) hydrate the current user by calling `/auth/me` on load. `RequireAuth` (`src/components/auth/`) gates routes that need a logged-in user — `/settings` and `/account`; every bibliometric browsing page stays public.
+Login, registration, "forgot password", and Google sign-in all live on `/` (and `/forgot-password`, `/reset-password`). Sessions are httpOnly cookies set by the backend — the frontend never touches the token directly; `AuthContext`/`useAuth` (`src/auth/`) hydrate the current user by calling `/auth/me` on load. `RequireAuth` (`src/components/auth/`) wraps the whole app shell: every page except `/`, `/forgot-password`, `/reset-password`, `/verify-email` and the 404 page needs a login, and login returns to the page first asked for.
 
 Google sign-in needs a real `VITE_GOOGLE_CLIENT_ID` (see below) and a secure origin (https, or `localhost`/`127.0.0.1`) — otherwise the button and its "or continue with" divider are hidden. The button posts Google's ID token to the backend's `POST /v1/auth/google`.
 
@@ -30,7 +29,7 @@ Profile editing (name/email/affiliation/password) lives on `/account`, not `/set
 
 ## Design System
 
-The app shell (sidebar, top bar, avatar menu) and the Search/Paper/Account/Settings pages follow a token-based design system ported from an external design-handoff mockup (not part of this repo): colors/spacing/typography as CSS custom properties in `src/App.css` (`--bg`, `--panel`, `--primary`, `--c1`…`--c5` for field colors, etc.), plus shared component classes in `src/styles/ui-kit.css` (`uiCard`, `uiBtn`, `uiTag`, `uiInput`, skeleton/progress loading states). Older `--app-*` custom properties are kept as aliases onto the same tokens for pages not yet migrated onto the plain names.
+The app shell (sidebar, top bar, avatar menu) and the Search/Paper/Account/Settings pages follow a token-based design system ported from an external design-handoff mockup (not part of this repo): colors/spacing/typography as CSS custom properties in `src/App.css` (`--bg`, `--panel`, `--primary`, `--c1`…`--c5` for field colors, etc.), plus shared component classes in `src/styles/ui-kit.css` (`uiCard`, `uiBtn`, `uiTag`, `uiInput`, skeleton/progress loading states). `--app-*` variables are aliases of the same tokens; use the plain names in new code.
 
 Theme is three-way (Dark / Light / System), controlled only from `/settings`, persisted to `localStorage`, and applied via `data-theme` on `<html>` (removed entirely for "System", which falls back to `prefers-color-scheme`).
 
@@ -54,7 +53,7 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 
 | Path | Page | Description |
 |---|---|---|
-| `/` | `HomePage` | Login / register, animated 3D backdrop |
+| `/` | `HomePage` | Login / register |
 | `/forgot-password` | `ForgotPasswordPage` | Request a password-reset link |
 | `/reset-password` | `ResetPasswordPage` | Set a new password from a reset link (`?token=`) |
 | `/verify-email` | `VerifyEmailPage` | Confirm the email from the registration link (`?token=`), then sign in |
@@ -71,8 +70,18 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 | `/research` | `ResearchListPage` | My research workspaces; create one (name + optional pool filters) |
 | `/research/:researchId` | `ResearchPage` | One research: charts, papers (pool filters), saved authors/institutions with notes, map, notes (`?tab=`) |
 | `/explore-net` | `ExploreNetPage` | Citation network graph |
-| `/settings` | `SettingsPage` | Appearance/theme only (requires login) |
-| `/account` | `AccountPage` | Personal details, password, sessions (requires login) |
+| `/settings` | `SettingsPage` | Appearance/theme only |
+| `/account` | `AccountPage` | Personal details, password, sessions |
+| `*` | `NotFoundPage` | 404 |
+
+> **Charts (`src/charts/`)**: `chartList.ts` is the registry (order = priority; topic trends
+> first), `useWorksStats.ts` fetches only the series a chart needs, and
+> `buildChartOption.ts` builds every ECharts option from one 8-colour palette (light and
+> dark variants). Long category lists fold into an "Other (n)" bar, the current
+> (incomplete) year is shaded, and years with too few papers are left out of
+> ratio charts. Charts, search and research pools share the same filters, kept in the
+> URL: years, domain, field and "Scholarly works only" (`scholarly=true`, hides
+> datasets/specimen records; off by default).
 
 > **Globe (`MapGlobe.tsx`)**: 3D mode renders each institution as a fill-extrusion
 > bar at its lat/lng — footprint size from author count, height from works count,
@@ -92,57 +101,28 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 ```text
 insyx-frontend/
 ├── src/
-│   ├── App.tsx
-│   ├── api/
-│   │   ├── client.ts            # Axios instance (VITE_API_BASE_URL, withCredentials, silent-refresh-on-401)
-│   │   ├── works.ts              # Works/authors/institutions/stats API calls + types
-│   │   └── auth.ts               # register/login/logout/me/forgot-password/reset-password/google
-│   ├── auth/
-│   │   ├── AuthContext.tsx       # AuthProvider — hydrates session via /auth/me
-│   │   ├── auth-context.ts
-│   │   └── useAuth.ts
-│   ├── charts/
-│   │   ├── chartList.ts          # Registry of available charts
-│   │   ├── buildChartOption.ts   # ECharts option builders
-│   │   └── useWorksStats.ts      # Shared stats-fetching hook (GraphPage + GraphPreview)
+│   ├── App.tsx, main.tsx, App.css   # routes, app bootstrap, design tokens + breakpoints
+│   ├── api/          # client.ts (axios, cookies, silent refresh), works.ts, research.ts, auth.ts
+│   ├── auth/         # AuthProvider (hydrates via /auth/me), useAuth, afterLoginPath
+│   ├── charts/       # chartList (registry), buildChartOption, useWorksStats, useChartFilters, chartSelection
 │   ├── components/
-│   │   ├── common/                # BackLink — shared "← back to X" link, Link-to-route or history-back
-│   │   ├── layout/               # AppShell, Navbar, Sidebar (collapsible), AvatarMenu, ThemeToggle
-│   │   ├── auth/                 # RequireAuth route guard, GoogleSignInButton
-│   │   ├── globe/                # MapGlobe, GlobePanel (MapLibre GL)
-│   │   ├── charts/                # GraphPreview
-│   │   ├── network/               # NetPreview
-│   │   └── search/                # SearchPreview
-│   ├── pages/
-│   │   ├── home/                 # HomePage (login/register), ForgotPasswordPage, ResetPasswordPage, HeroGradient
-│   │   ├── explore/               # ExplorePage
-│   │   ├── search/                 # SearchPage
-│   │   ├── paper/                  # PaperPage
-│   │   ├── authors/                # AuthorsPage, AuthorPage
-│   │   ├── institutions/            # InstitutionsPage, InstitutionPage
-│   │   ├── charts/                 # GraphPage, SingleChartPage
-│   │   ├── globe/                  # GlobePage
-│   │   ├── network/                # ExploreNetPage
-│   │   ├── settings/                # SettingsPage — appearance only (behind RequireAuth)
-│   │   └── account/                 # AccountPage — profile/password/sessions (behind RequireAuth)
-│   ├── styles/
-│   │   └── ui-kit.css            # Shared design-system component classes (uiCard, uiBtn, uiTag, …)
-│   ├── utils/
-│   │   ├── authorNames.ts
-│   │   └── fieldColor.ts         # Field → --c1..--c5 color mapping, shared by Search/Paper pages
-│   ├── theme/
-│   │   ├── ThemeContext.tsx      # Dark/Light/System theme provider
-│   │   └── useTheme.ts
-│   └── test/
-│       └── setup.ts              # Vitest + jest-dom setup
-├── scripts/
-│   └── copy-maplibre-worker.mjs  # predev/prebuild: copies maplibre-gl's worker into public/vendor/
-├── public/
-├── .env.example
-├── index.html
-├── nginx.conf
-├── Dockerfile
-├── docker-compose.yml
+│   │   ├── auth/     # RequireAuth, GoogleSignInButton
+│   │   ├── charts/   # GraphPreview, ChartStatus
+│   │   ├── common/   # BackLink, Pagination, SortableTh, Skeletons, ErrorBoundary, row selection, …
+│   │   ├── globe/    # MapGlobe (MapLibre), GlobePanel, arcs, choropleth, globeViewStore
+│   │   ├── layout/   # AppShell, Navbar, Sidebar, AvatarMenu, ThemeToggle
+│   │   ├── network/  # NetPreview
+│   │   ├── research/ # AddToResearchButton, PoolFiltersEditor, ResearchMap
+│   │   └── search/   # SearchPreview
+│   ├── pages/        # one folder per route: home (auth pages), explore, search, paper, authors,
+│   │                 # institutions, charts, globe, network, research, settings, account, not-found
+│   ├── lib/          # queryPersist (React Query cache in IndexedDB)
+│   ├── styles/       # ui-kit.css (uiCard, uiBtn, uiTag, …)
+│   ├── theme/        # Dark/Light/System theme provider
+│   ├── utils/        # authorNames, bibtex, doi, fieldColor, multiSort, pageSize, urlSync
+│   └── test/         # Vitest + jest-dom setup
+├── scripts/copy-maplibre-worker.mjs  # predev/prebuild: copies maplibre-gl's worker into public/vendor/
+├── nginx.conf, Dockerfile, docker-compose.yml, .env.example
 └── package.json
 ```
 
@@ -150,7 +130,7 @@ insyx-frontend/
 
 ```bash
 npm install
-npm run dev       # dev server at http://localhost:5173
+npm run dev       # dev server at http://127.0.0.1:5173
 npm run build     # production build into dist/
 npm run preview   # preview production build locally
 npm test          # run unit tests once

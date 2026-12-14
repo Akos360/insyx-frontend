@@ -44,42 +44,6 @@
   line-height: 1.7;
 }
 
-.exploreNetPageContent {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 16px;
-}
-
-.exploreNetPageBlock {
-  min-height: 120px;
-  padding: 18px;
-  border: 1px solid var(--app-border);
-  background: var(--app-bg-elevated);
-  color: var(--app-text-muted);
-  display: flex;
-  align-items: center;
-  font-weight: 600;
-}
-
-.exploreNetPageBlockLarge {
-  min-height: 260px;
-  grid-row: span 2;
-}
-
-/* @container reacts to .appShellContent's actual width, not the raw window
-   — see app-shell.css */
-@container (max-width: 1024px) {
-  .exploreNetPageContent {
-    grid-template-columns: 1fr;
-  }
-
-  .exploreNetPageBlockLarge {
-    min-height: 180px;
-    grid-row: auto;
-  }
-}
-
 @media (max-width: 640px) {
   .exploreNetPage {
     padding: 12px;

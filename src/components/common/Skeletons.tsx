@@ -1,6 +1,6 @@
 import "./Skeletons.css";
 
-/** One shimmer row shaped like `.authorsCard` (flag + name + badge) — authors/institutions lists. */
+// Shaped like `.authorsCard` (flag, name, badge).
 export function AuthorRowSkeleton() {
   return (
     <div className="authorsCard skelRow" aria-hidden="true">
@@ -16,7 +16,7 @@ export function AuthorRowSkeleton() {
   );
 }
 
-/** One shimmer row shaped like `.authorPaperItem` (year/field tags, title, source line) — works lists. */
+// Shaped like `.authorPaperItem` (tags, title, source line).
 export function WorkRowSkeleton() {
   return (
     <div className="authorPaperItem skelRow" aria-hidden="true">
@@ -30,7 +30,7 @@ export function WorkRowSkeleton() {
   );
 }
 
-/** Bar-chart-shaped placeholder — fills its container, for chart panels/pages. */
+// Bar-chart placeholder that fills its container.
 export function ChartSkeleton() {
   const heights = [38, 62, 48, 80, 34, 58, 44, 70, 52];
   return (

@@ -1,4 +1,3 @@
-import 'echarts-gl';
 import ReactECharts from 'echarts-for-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -9,11 +8,11 @@ import BackLink from '../../components/common/BackLink';
 import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionContent from '../../components/common/ChartSelectionContent';
 import SidebarToggle from '../../components/common/SidebarToggle';
-import { getStatsByYear, getWorkFields } from '../../api/works';
+import { getStatsByYear, getWorkFields, SCHOLARLY_HINT } from '../../api/works';
 import { CHART_LIST } from '../../charts/chartList';
 import { CHART_SERIES, SERIES_FETCH, type StatsSeries } from '../../charts/useWorksStats';
 import {
-  buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
+  buildChartOption, makeThemeColors, DEFAULT_PERIODS, formatPeriodLabel,
   encodePeriodsParam, decodePeriodsParam, chartCoverage, type ChartStatsData, type PeriodRange,
 } from '../../charts/buildChartOption';
 import { interpretChartClick, type ChartSelection, type EChartsClickParams } from '../../charts/chartSelection';
@@ -25,6 +24,7 @@ const MAX_PERIODS = 12;
 
 const EMPTY_STATS: ChartStatsData = {
   byYear: [], byField: [], byType: [], byCountry: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
+  topicTrends: [], emergingTopics: [],
 };
 
 function isValidPeriod(p: PeriodRange): boolean {
@@ -72,22 +72,19 @@ export default function SingleChartPage() {
     }
   }
 
-  // Year range, field and open access live in the URL (shared with the chart grid), so a filtered view can be reloaded or shared.
+  // Filters live in the URL (shared with the chart grid), so a filtered view can be reloaded or shared.
   const {
-    yearFrom, yearTo, field, oa: oaFilter, filters,
-    setYearFrom, setYearTo, setField, setOa: setOaFilter, reset: resetFilters, applySelection,
+    yearFrom, yearTo, field, oa: oaFilter, scholarly, filters,
+    setYearFrom, setYearTo, setField, setOa: setOaFilter, setScholarly, reset: resetFilters, applySelection,
   } = useChartFilters();
 
-  // Only meaningful for 'type-period' — editable there, ignored elsewhere.
-  // Seeded from ?periods= so a custom split survives reload / sharing; written back below once valid.
+  // Only used by 'type-period'. Seeded from ?periods= so a custom split survives reload and sharing.
   const [periods, setPeriods] = useState<PeriodRange[]>(
     () => decodePeriodsParam(searchParams.get(PERIODS_PARAM)) ?? DEFAULT_PERIODS,
   );
-  const [is3dView, setIs3dView] = useState(true);
 
-  // Invalid entries (cleared input, from > to, etc.) fall back to the
-  // defaults rather than firing a request the backend would reject —
-  // the inputs themselves still show whatever the user is mid-typing.
+  // Invalid entries fall back to the defaults instead of a request the backend would reject.
+  // The inputs still show what the user is typing.
   const validPeriods = useMemo(() => periods.filter(isValidPeriod), [periods]);
   const effectivePeriods = validPeriods.length > 0 ? validPeriods : DEFAULT_PERIODS;
   const periodLabels = useMemo(() => effectivePeriods.map(formatPeriodLabel), [effectivePeriods]);
@@ -111,16 +108,14 @@ export default function SingleChartPage() {
 
   const filterKey = JSON.stringify(filters);
 
-  // Only the shown chart's series is fetched (plus by-year for the paper
-  // count below, which is the same request for the two by-year charts).
+  // Only the shown chart's series is fetched, plus by-year for the paper count below.
   const series = CHART_SERIES[meta.id];
   const isTypePeriodSeries = series === 'typePeriod';
   const chartQuery = useQuery<ChartStatsData[StatsSeries]>({
     queryKey: ['stats', SERIES_FETCH[series].key, filterKey, ...(isTypePeriodSeries ? [periodsParam] : [])],
     queryFn: () => SERIES_FETCH[series].fetch(isTypePeriodSeries ? { ...filters, periods: periodsParam } : filters),
-    // Keeps the previous chart on screen while a filter change loads, so the
-    // skeleton only shows on first load. Not across a different series or
-    // period set — those rows would be drawn with the wrong chart/labels.
+    // Keeps the previous chart while a filter change loads, but not across a different series
+    // or period set, whose rows would be drawn with the wrong labels.
     placeholderData: (prev, prevQuery) =>
       prevQuery?.queryKey[1] === SERIES_FETCH[series].key && prevQuery.queryKey[3] === (isTypePeriodSeries ? periodsParam : undefined)
         ? prev
@@ -132,9 +127,8 @@ export default function SingleChartPage() {
     placeholderData: (prev) => prev,
   });
 
-  // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
-  // falsely false during the IndexedDB-restore window (pending but not yet
-  // fetching), which would flash an empty/error chart on every hard refresh.
+  // isPending, not isLoading: under PersistQueryClientProvider isLoading is false during the
+  // IndexedDB restore, which would flash an empty chart on every hard refresh.
   const isReady = !chartQuery.isPending && !chartQuery.isError;
 
   const data = useMemo(
@@ -144,19 +138,13 @@ export default function SingleChartPage() {
 
   const coverage = useMemo(() => chartCoverage(chartId, data), [chartId, data]);
 
-  // Only charts with a continuous year axis benefit from zoom/LOD — not
-  // open-access (a pie, no axis) or the categorical bar/stacked-bar charts
-  // (papers-by-field, papers-by-type, type-period, apc-by-publisher) where
-  // "zooming" a handful of category bars isn't meaningful.
-  const isZoomable = ['papers-by-year', 'citations-by-year', 'year-vs-citations', 'citations-per-paper-by-year', 'oa-share-by-year'].includes(chartId);
+  // Only continuous year axes get zoom/LOD; zooming a few category bars isn't meaningful.
+  const isZoomable = ['papers-by-year', 'citations-by-year', 'year-vs-citations', 'citations-per-paper-by-year', 'oa-share-by-year', 'topic-trends'].includes(chartId);
 
   const isTypePeriod = chartId === 'type-period';
 
   const option = useMemo(() => {
     const ct = makeThemeColors(theme === 'dark');
-    if (isTypePeriod && is3dView) {
-      return typePeriodBar3d(data.typePeriod, periodLabels, ct);
-    }
     const base = buildChartOption(chartId, data, ct, periodLabels) as { grid?: { bottom?: number } };
     if (!isZoomable) return base;
     return {
@@ -175,14 +163,12 @@ export default function SingleChartPage() {
         },
       ],
     };
-  }, [chartId, data, theme, isZoomable, isTypePeriod, is3dView, periodLabels]);
+  }, [chartId, data, theme, isZoomable, periodLabels]);
 
   const echartsRef = useRef<ReactECharts>(null);
 
-  // Purely visual — dispatched straight to the chart instance, no React
-  // state touched, so it never triggers a refetch/skeleton. Clamping the
-  // half-width to 50 means a single zoom-out from any depth of zoom-in
-  // still lands back on the exact default 0–100 window.
+  // Dispatched straight to the chart, no React state, so it never refetches.
+  // Clamping the half-width to 50 makes one zoom-out from any depth land on the default 0–100 window.
   function zoomBy(factor: number) {
     const inst = echartsRef.current?.getEchartsInstance();
     if (!inst) return;
@@ -200,13 +186,8 @@ export default function SingleChartPage() {
   const zoomIn = () => zoomBy(0.7);
   const zoomOut = () => zoomBy(1 / 0.7);
 
-  // echarts-for-react's own resize listener is debounced (60ms of quiet
-  // after the container's size settles) and never fires mid-transition —
-  // without this, the chart stays sized for the old sidebar width for the
-  // whole 160ms the sidebar is animating (clipped by .scChartArea's
-  // overflow:hidden so it at least doesn't bleed over the panel), then
-  // visibly snaps once the debounce catches up. Resizing immediately here
-  // removes that snap.
+  // echarts-for-react's resize listener is debounced and never fires mid-transition,
+  // so without this the chart visibly snaps after the sidebar animation ends.
   function handleFiltersTransitionEnd(e: React.TransitionEvent<HTMLElement>) {
     if (e.target !== e.currentTarget || e.propertyName !== 'width') return;
     echartsRef.current?.getEchartsInstance().resize();
@@ -221,8 +202,7 @@ export default function SingleChartPage() {
     setSearchParams(copy, { replace: true });
   }
 
-  // Prev/next keeps this same component mounted (only :chartId changes), so
-  // a stale selection from the chart just left would otherwise linger.
+  // Prev/next keeps this component mounted, so clear the old chart's selection.
   const prevChart = () => { setSelection(null); navigate(withFilters(`/graph/${CHART_LIST[(idx - 1 + CHART_LIST.length) % CHART_LIST.length].id}`, searchParams)); };
   const nextChart = () => { setSelection(null); navigate(withFilters(`/graph/${CHART_LIST[(idx + 1) % CHART_LIST.length].id}`, searchParams)); };
 
@@ -244,6 +224,7 @@ export default function SingleChartPage() {
 
       <div className="scBody">
         <div className="scChartArea">
+          <div className="scChartCanvas">
           <ChartStatus query={chartQuery} empty={data[series].length === 0}>
             <ReactECharts
               ref={echartsRef}
@@ -254,6 +235,7 @@ export default function SingleChartPage() {
               onEvents={{ click: handleChartClick }}
             />
           </ChartStatus>
+          </div>
           {isZoomable && isReady && (
             <div className="scZoomControls">
               <button className="scZoomBtn" onClick={zoomIn} title="Zoom in" aria-label="Zoom in">
@@ -264,14 +246,10 @@ export default function SingleChartPage() {
               </button>
             </div>
           )}
-          {isTypePeriod && isReady && (
-            <div className="scViewToggle">
-              <button className="scViewToggleBtn" onClick={() => setIs3dView(v => !v)}>
-                Switch to {is3dView ? '2D' : '3D'}
-              </button>
-            </div>
-          )}
-          <div className="scCount">{coverage}</div>
+          <div className="scCount">
+            {coverage}
+            {meta.note && <div className="scNote">{meta.note}</div>}
+          </div>
         </div>
 
         <div className="scFiltersToggleWrap">
@@ -385,6 +363,14 @@ export default function SingleChartPage() {
                 {v.charAt(0).toUpperCase() + v.slice(1)}
               </label>
             ))}
+          </div>
+
+          <div className="scFilterSection">
+            <div className="scFilterLabel">Record type</div>
+            <label className="scRadioLabel" title={SCHOLARLY_HINT}>
+              <input type="checkbox" checked={scholarly} onChange={(e) => setScholarly(e.target.checked)} />
+              Scholarly works only
+            </label>
           </div>
 
           {fields.length > 0 && (

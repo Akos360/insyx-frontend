@@ -9,9 +9,7 @@ type Props = {
   query: string;
 };
 
-/** Wraps every case-insensitive occurrence of `query` inside `text` in a
- * <mark>, so a search result visibly shows where the match actually is —
- * e.g. a title, author/institution name, or an abstract snippet. */
+// Wraps every case-insensitive occurrence of `query` in a <mark>.
 export default function Highlight({ text, query }: Props) {
   const trimmed = query.trim();
   if (!trimmed) return <>{text}</>;

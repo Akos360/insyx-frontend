@@ -5,7 +5,7 @@ import { useAuth } from "../../auth/useAuth";
 import { useTheme } from "../../theme/useTheme";
 import "./google-sign-in-button.css";
 
-// Minimal shape used here — Google Identity Services has no npm types package.
+// Google Identity Services has no npm types package.
 type GoogleCredentialResponse = { credential: string };
 type GoogleIdentityServices = {
   accounts: {
@@ -51,12 +51,11 @@ function loadGoogleScript(): Promise<void> {
   return scriptLoadPromise;
 }
 
-// Placeholder values shipped in .env.example / used while no real OAuth client exists.
+// Placeholder client ids from .env.example.
 const PLACEHOLDER_PREFIXES = ["not-configured", "your-client-id"];
 
-// Google only accepts its button on https or localhost origins, so on a
-// plain-http deployment (or without a real client id) the button would only
-// ever fail — HomePage also uses this to hide the "or continue with" divider.
+// Google only accepts its button on https or localhost origins, so elsewhere it would always fail.
+// HomePage also uses this to hide the "or continue with" divider.
 // eslint-disable-next-line react-refresh/only-export-components
 export function isGoogleSignInAvailable(): boolean {
   const clientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined)?.trim() ?? "";
@@ -68,7 +67,7 @@ export function isGoogleSignInAvailable(): boolean {
 }
 
 function errorMessage(err: unknown): string {
-  // Same shape HomePage reads for login/register: NestJS's { message: string | string[] }.
+  // NestJS error shape: { message: string | string[] }.
   const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
   if (Array.isArray(message)) return message.join(" ");
   return message ?? "Google sign-in failed. Please try again.";
@@ -78,7 +77,6 @@ type GoogleSignInButtonProps = {
   onError?: (message: string) => void;
 };
 
-// Loaded on demand (only mounted on HomePage), matching HeroGradient/GlobePage's lazy-loading.
 export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps) {
   const { theme } = useTheme();
   const { loginWithGoogle } = useAuth();

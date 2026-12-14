@@ -1,7 +1,7 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- assertions dig into untyped ECharts option JSON */
+﻿/* eslint-disable @typescript-eslint/no-explicit-any -- assertions dig into untyped ECharts option JSON */
 import { describe, it, expect } from 'vitest';
 import {
-  buildChartOption, makeThemeColors, typePeriodBar3d, DEFAULT_PERIODS, formatPeriodLabel,
+  buildChartOption, makeThemeColors, withOther, MAX_CATEGORY_BARS, CURRENT_YEAR, yearFloor, DEFAULT_PERIODS, formatPeriodLabel,
   encodePeriodsParam, decodePeriodsParam, chartCoverage, type ChartStatsData,
 } from './buildChartOption';
 
@@ -34,8 +34,9 @@ const data: ChartStatsData = {
     { id: 'W2', publication_year: 2021, cited_by_count: 400, title: 'B study' },
   ],
   oaByYear: [
-    { publication_year: 2020, total: 10, oa_count: 4, oa_pct: 0.4 },
-    { publication_year: 2021, total: 10, oa_count: 6, oa_pct: 0.6 },
+    { publication_year: 2020, total: 100, oa_count: 40, oa_pct: 40 },
+    { publication_year: 2021, total: 100, oa_count: 60, oa_pct: 60 },
+    { publication_year: 1990, total: 2, oa_count: 2, oa_pct: 100 },
   ],
   typePeriod: [
     { type: 'article', period_index: 0, paper_count: 5 },
@@ -50,6 +51,18 @@ const data: ChartStatsData = {
     { band: '≥ $3,500', band_index: 4, paper_count: 10, avg_citations: 28.04, median_citations: 5 },
     { band: '< $500', band_index: 0, paper_count: 3, avg_citations: 5, median_citations: 2 },
   ],
+  topicTrends: [
+    { topic: 'NLP', publication_year: 2020, paper_count: 20, year_total: 100 },
+    { topic: 'NLP', publication_year: 2021, paper_count: 50, year_total: 200 },
+    { topic: 'Vision', publication_year: 2021, paper_count: 10, year_total: 200 },
+    { topic: 'Vision', publication_year: 1990, paper_count: 2, year_total: 5 },
+  ],
+  emergingTopics: [
+    {
+      topic: 'LLMs', recent: 60, baseline: 5, recent_total: 1000, baseline_total: 500,
+      recent_from: 2023, recent_to: 2025, baseline_from: 2018, baseline_to: 2022, growth: 5.04,
+    },
+  ],
 };
 
 describe('buildChartOption', () => {
@@ -60,8 +73,14 @@ describe('buildChartOption', () => {
     expect(option.series[1].data).toEqual([5, 28]);
   });
 
-  it('citations-per-paper-by-year: plots avg_citations by ascending year', () => {
-    const option: any = buildChartOption('citations-per-paper-by-year', data, ct);
+  it('citations-per-paper-by-year: plots avg_citations by ascending year, without tiny years', () => {
+    const big: ChartStatsData = {
+      ...data,
+      byYear: data.byYear.map((r) => ({ ...r, paper_count: r.paper_count * 10 })).concat(
+        { publication_year: 1990, paper_count: 2, avg_citations: 99, total_citations: 198 },
+      ),
+    };
+    const option: any = buildChartOption('citations-per-paper-by-year', big, ct);
     expect(option.xAxis.data).toEqual(['2019', '2020', '2021']);
     expect(option.series[0].data).toEqual([4, 1, 2]);
   });
@@ -69,7 +88,7 @@ describe('buildChartOption', () => {
   it('oa-share-by-year: plots oa_pct on a 0-100 axis', () => {
     const option: any = buildChartOption('oa-share-by-year', data, ct);
     expect(option.xAxis.data).toEqual(['2020', '2021']);
-    expect(option.series[0].data).toEqual([0.4, 0.6]);
+    expect(option.series[0].data).toEqual([40, 60]); // 1990 (2 papers) left out
     expect(option.yAxis.max).toBe(100);
   });
 
@@ -79,27 +98,70 @@ describe('buildChartOption', () => {
       byType: [...data.byType, { type: 'dataset', paper_count: 2, avg_citations: 99 }],
     };
     const option: any = buildChartOption('citations-per-paper-by-type', withSmall, ct);
-    expect(option.xAxis.data).toEqual(['article', 'preprint']);
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([4, 1]);
+    expect(option.yAxis.data).toEqual(['article', 'preprint']);
+    expect(option.series[0].data).toEqual([4, 1]);
   });
 
   it('papers-by-country: shows country names, most papers first', () => {
     const option: any = buildChartOption('papers-by-country', data, ct);
-    expect(option.xAxis.data).toEqual(['Slovakia', 'United States', 'Czechia', 'XX']);
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([40, 30, 20, 3]);
+    expect(option.yAxis.data).toEqual(['Slovakia', 'United States', 'Czechia', 'XX']);
+    expect(option.series[0].data).toEqual([40, 30, 20, 3]);
   });
 
   it('citations-per-paper-by-country: ranks by rate and drops countries under 30 papers', () => {
     const option: any = buildChartOption('citations-per-paper-by-country', data, ct);
-    expect(option.xAxis.data).toEqual(['United States', 'Slovakia']);
-    expect(option.xAxis.name).toBe('Country');
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([12, 4]);
+    expect(option.yAxis.data).toEqual(['United States', 'Slovakia']);
+    expect(option.yAxis.name).toBe('Country');
+    expect(option.series[0].data).toEqual([12, 4]);
   });
 
   it('papers-by-field: sorts fields by paper_count descending', () => {
     const option: any = buildChartOption('papers-by-field', data, ct);
-    expect(option.xAxis.data).toEqual(['Biology', 'Physics']);
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([20, 10]);
+    expect(option.yAxis.data).toEqual(['Biology', 'Physics']);
+    expect(option.series[0].data).toEqual([20, 10]);
+  });
+
+  it('withOther: folds the smallest categories into one Other bar, losing no papers', () => {
+    const rows = Array.from({ length: MAX_CATEGORY_BARS + 3 }, (_, i) => ({ label: `c${i}`, paper_count: 100 - i }));
+    const shown = withOther(rows);
+    expect(shown).toHaveLength(MAX_CATEGORY_BARS);
+    expect(shown[shown.length - 1].label).toBe('Other (4)');
+    const sum = (r: { paper_count: number }[]) => r.reduce((s, x) => s + x.paper_count, 0);
+    expect(sum(shown)).toBe(sum(rows));
+    expect(withOther(rows.slice(0, 3))).toHaveLength(3);
+  });
+
+  it('year charts shade the incomplete current year', () => {
+    const withNow: ChartStatsData = {
+      ...data,
+      byYear: [...data.byYear, { publication_year: CURRENT_YEAR, paper_count: 1, avg_citations: 0, total_citations: 0 }],
+    };
+    const option: any = buildChartOption('papers-by-year', withNow, ct);
+    expect(option.series[0].markArea.data).toEqual([[{ xAxis: String(CURRENT_YEAR) }, { xAxis: String(CURRENT_YEAR) }]]);
+    expect(buildChartOption('papers-by-year', data, ct)).not.toHaveProperty('series.0.markArea');
+  });
+
+  it('topic-trends: plots each topic as a share of its year, skipping tiny years', () => {
+    const option: any = buildChartOption('topic-trends', data, ct);
+    expect(option.xAxis.data).toEqual(['2020', '2021']); // 1990 has 5 papers
+    expect(option.series.map((s: any) => s.name)).toEqual(['NLP', 'Vision']);
+    expect(option.series[0].data).toEqual([20, 25]);
+    expect(option.series[1].data).toEqual([0, 5]);
+  });
+
+  it('yearFloor: 30 papers, or a quarter of the biggest year for a small set', () => {
+    expect(yearFloor([5, 200, 100])).toBe(30);
+    expect(yearFloor([10, 3, 1])).toBe(3);
+    expect(yearFloor([])).toBe(0);
+  });
+
+  it('emerging-topics: one bar per topic at its growth, on a log axis from 1x', () => {
+    const option: any = buildChartOption('emerging-topics', data, ct);
+    expect(option.yAxis.data).toEqual(['LLMs']);
+    expect(option.series[0].data).toEqual([5]);
+    expect(option.xAxis.type).toBe('log');
+    expect(option.xAxis.min).toBe(1);
+    expect(option.xAxis.name).toBe('Share growth, 2023–2025 vs 2018–2022');
   });
 
   it('papers-by-year: sorts years ascending', () => {
@@ -108,38 +170,35 @@ describe('buildChartOption', () => {
     expect(option.series[0].data).toEqual([3, 8, 5]);
   });
 
+  it('oa-share-by-year: marks the all-years share', () => {
+    const option: any = buildChartOption('oa-share-by-year', data, ct);
+    expect(option.series[0].markLine.data).toEqual([{ yAxis: 50.5 }]);
+  });
+
   it('citations-by-year: sorts years ascending and plots total_citations', () => {
     const option: any = buildChartOption('citations-by-year', data, ct);
     expect(option.xAxis.data).toEqual(['2019', '2020', '2021']);
     expect(option.series[0].data).toEqual([12, 8, 10]);
   });
 
-  it('year-vs-citations: maps scatter points to [year, citations, title, id] tuples', () => {
-    const option: any = buildChartOption('year-vs-citations', data, ct);
-    expect(option.series[0].data).toEqual([
-      [2020, 40, 'A study', 'W1'],
-      [2021, 400, 'B study', 'W2'],
+  it('year-vs-citations: keeps id and real year per point, leaves out uncited papers', () => {
+    const withZero: ChartStatsData = {
+      ...data,
+      scatter: [...data.scatter, { id: 'W3', publication_year: 2021, cited_by_count: 0, title: 'C' }],
+    };
+    const option: any = buildChartOption('year-vs-citations', withZero, ct);
+    expect(option.yAxis.type).toBe('log');
+    expect(option.series[0].data.map((d: any) => [d[1], d[3], d[4]])).toEqual([
+      [40, 'W1', 2020],
+      [400, 'W2', 2021],
     ]);
-  });
-
-  it('open-access: sums oa/closed counts across all years', () => {
-    const option: any = buildChartOption('open-access', data, ct);
-    const [oa, closed] = option.series[0].data;
-    expect(oa).toEqual({ value: 10, name: 'Open Access', itemStyle: { color: ct.colors[0] } });
-    expect(closed.value).toBe(10); // total(20) - oaCount(10)
-    expect(closed.name).toBe('Closed');
-  });
-
-  it('open-access: leaves out an empty slice', () => {
-    const allOpen: ChartStatsData = { ...data, oaByYear: [{ publication_year: 2020, total: 5, oa_count: 5, oa_pct: 100 }] };
-    const option: any = buildChartOption('open-access', allOpen, ct);
-    expect(option.series[0].data.map((d: any) => d.name)).toEqual(['Open Access']);
+    for (const d of option.series[0].data) expect(Math.abs(d[0] - d[4])).toBeLessThanOrEqual(0.3);
   });
 
   it('papers-by-type: sorts types by paper_count descending', () => {
     const option: any = buildChartOption('papers-by-type', data, ct);
-    expect(option.xAxis.data).toEqual(['article', 'preprint']);
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([30, 10]);
+    expect(option.yAxis.data).toEqual(['article', 'preprint']);
+    expect(option.series[0].data).toEqual([30, 10]);
   });
 
   it('type-period: stacks paper_count per type across the fixed PERIODS axis', () => {
@@ -151,33 +210,48 @@ describe('buildChartOption', () => {
     expect(preprint.data).toEqual([12, 0, 0]);
   });
 
+  it('type-period: folds types past the 8 palette slots into one Other series', () => {
+    const many = Array.from({ length: 10 }, (_, i) => ({ type: `t${i}`, period_index: 0, paper_count: 100 - i }));
+    const option: any = buildChartOption('type-period', { ...data, typePeriod: many }, ct);
+    expect(option.series).toHaveLength(8);
+    expect(option.series[7].name).toBe('Other (3)');
+    expect(option.series[7].data[0]).toBe(93 + 92 + 91);
+  });
+
   it('type-period: respects caller-supplied period labels instead of the default', () => {
     const option: any = buildChartOption('type-period', data, ct, ['Before 2016', '2016 on']);
     expect(option.xAxis.data).toEqual(['Before 2016', '2016 on']);
   });
 
-  it('apc-by-publisher: sorts publishers by paper_count descending', () => {
-    const option: any = buildChartOption('apc-by-publisher', data, ct);
-    expect(option.xAxis.data).toEqual(['IEEE Access', 'Nature']);
-    expect(option.series[0].data.map((d: any) => d.value)).toEqual([1800, 11000]);
+  it('apc-by-publisher: sorts journals by APC, split into mostly open / mostly closed', () => {
+    const withClosed: ChartStatsData = {
+      ...data,
+      apc: [...data.apc, { source_name: 'Closed J', paper_count: 9, avg_apc: 3000, oa_pct: 10 }],
+    };
+    const option: any = buildChartOption('apc-by-publisher', withClosed, ct);
+    expect(option.yAxis.data).toEqual(['Nature', 'Closed J', 'IEEE Access']);
+    expect(option.series[0].data).toEqual([11000, null, 1800]);
+    expect(option.series[1].data).toEqual([null, 3000, null]);
   });
 
   it('falls back to papers-by-field for an unknown chartId', () => {
     const fallback: any = buildChartOption('not-a-real-chart', data, ct);
     const explicit: any = buildChartOption('papers-by-field', data, ct);
-    expect(fallback).toEqual(explicit);
+    // JSON drops the tooltip formatter, a fresh closure per call.
+    expect(JSON.stringify(fallback)).toBe(JSON.stringify(explicit));
   });
 });
 
 describe('buildChartOption — axis names', () => {
   const cases: [string, string, string][] = [
-    ['papers-by-field', 'Field', 'Papers'],
-    ['papers-by-type', 'Type', 'Papers'],
+    ['papers-by-field', 'Papers', 'Field'],
+    ['papers-by-type', 'Papers', 'Type'],
     ['papers-by-year', 'Year', 'Papers'],
     ['citations-by-year', 'Year', 'Citations'],
     ['year-vs-citations', 'Year', 'Citations'],
     ['type-period', 'Period', 'Papers'],
-    ['apc-by-publisher', 'Publisher', 'Avg. APC (USD)'],
+    ['apc-by-publisher', 'Avg. APC (USD)', 'Journal'],
+    ['topic-trends', 'Year', 'Share of papers (%)'],
     ['citations-by-apc', 'APC (USD)', 'Citations per paper'],
   ];
 
@@ -195,24 +269,6 @@ describe('period helpers', () => {
 
   it('encodePeriodsParam produces the "YYYY-YYYY,..." shape ChartFilterDto expects', () => {
     expect(encodePeriodsParam(DEFAULT_PERIODS)).toBe('2012-2015,2016-2019,2020-2023');
-  });
-});
-
-describe('typePeriodBar3d', () => {
-  it('builds one bar3D data point per type x period combination, using period_index for x', () => {
-    const option: any = typePeriodBar3d(data.typePeriod, PERIODS, ct);
-    expect(option.xAxis3D.data).toEqual([...PERIODS]);
-    expect(option.yAxis3D.data).toEqual(['article', 'preprint']);
-    expect(option.series[0].type).toBe('bar3D');
-    // article@period0 = 5 (see fixture) -> point [xi=0, yi=0, value=5]
-    const articlePoint0 = option.series[0].data.find((d: any) => d.value[0] === 0 && d.value[1] === 0);
-    expect(articlePoint0.value[2]).toBe(5);
-  });
-
-  it('caps the type (y) axis at 6 distinct values', () => {
-    const manyTypes = Array.from({ length: 10 }, (_, i) => ({ type: `t${i}`, period_index: 0, paper_count: 1 }));
-    const option: any = typePeriodBar3d(manyTypes, PERIODS, ct);
-    expect(option.yAxis3D.data).toHaveLength(6);
   });
 });
 
@@ -236,6 +292,7 @@ describe('chartCoverage', () => {
   it('counts only what each chart covers', () => {
     expect(chartCoverage('citations-by-apc', data)).toBe('13 papers with APC data');
     expect(chartCoverage('apc-by-publisher', data)).toBe('25 papers from the publishers shown');
-    expect(chartCoverage('year-vs-citations', data)).toMatch(/^random sample of \d+ papers$/);
+    expect(chartCoverage('year-vs-citations', data)).toBe('random sample of 2 papers (0 uncited not shown on the log scale)');
+    expect(chartCoverage('emerging-topics', data)).toBe('1,500 papers with a primary topic in 2018–2025');
   });
 });

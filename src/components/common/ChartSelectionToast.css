@@ -42,8 +42,7 @@
   color: var(--text, var(--app-text));
 }
 
-/* Scoped selector (not just .chartSelTitle), so this always wins regardless
-   of CSS import order between this file and ChartSelectionContent.css. */
+/* Scoped selector so it wins regardless of CSS import order. */
 .chartSelToast .chartSelTitle {
   padding-right: 22px;
 }

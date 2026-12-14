@@ -6,34 +6,21 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
 
-// https://vite.dev/config/
 export default defineConfig({
   define: {
-    // The React Query persister's cache buster (src/lib/queryPersist.ts).
-    // Includes a build-time timestamp, not just package.json's version —
-    // this app's version is a static "0.0.0" with no release process that
-    // bumps it, so the version alone would never actually change and the
-    // buster would never bust anything. Date.now() here runs once when this
-    // config is evaluated (once per `vite build`/Docker image), so it's
-    // identical for every user of a given deployed build and changes on
-    // every new one — a deploy that changes a response shape discards the
-    // whole persisted cache instead of risking an old-shaped response.
+    // React Query persister cache buster. The version is a static "0.0.0", so a build-time
+    // timestamp makes each build (not each user) discard the old persisted cache.
     __APP_VERSION__: JSON.stringify(`${pkg.version}-${Date.now()}`),
   },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      // Registered from main.tsx via virtual:pwa-register instead of the
-      // injected registerSW.js, which only registers and never reloads: open
-      // tabs stayed on the old bundle after every redeploy.
+      // main.tsx registers it via virtual:pwa-register: the injected registerSW.js never reloads open tabs.
       injectRegister: false,
       devOptions: { enabled: false },
-      // Without this, the plugin falls back to its own defaults (the
-      // literal package name as both name/short_name, Vue's default
-      // #42b883 theme color, and no icons at all) — failing the standard
-      // PWA installability checks outright. Icons are generated from the
-      // existing globe.svg favicon via scripts/generate-pwa-icons.mjs.
+      // The plugin's defaults (package name, Vue green, no icons) fail PWA installability.
+      // Icons come from globe.svg via scripts/generate-pwa-icons.mjs.
       manifest: {
         name: 'Insyx',
         short_name: 'Insyx',
@@ -48,15 +35,10 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // This app's main entry chunk (echarts-gl/three.js/maplibre-gl, etc.)
-        // exceeds Workbox's 2 MiB default precache limit — raised with
-        // headroom so the whole app shell (Goal 2 of the caching design)
-        // actually gets precached instead of silently being skipped.
+        // The main chunk exceeds Workbox's 2 MiB default, which would silently skip precaching it.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        // A new service worker takes over at once instead of waiting for a
-        // SKIP_WAITING message — pages still running an older bundle (whose
-        // register script never sends it) otherwise kept the old version until
-        // every tab was closed. registerSW in main.tsx then reloads the page.
+        // Take over at once: older bundles never send SKIP_WAITING, so tabs kept the old
+        // version until all were closed. registerSW in main.tsx then reloads the page.
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
@@ -71,10 +53,7 @@ export default defineConfig({
             },
           },
         ],
-        // Belt-and-suspenders alongside the runtimeCaching allowlist above:
-        // the SW's SPA-shell fallback must never intercept a direct
-        // navigation to the backend API.
-        // All API routes live under /v1 (e.g. Export CSV opens /v1/works/export in a new tab).
+        // The SPA-shell fallback must never catch a direct navigation to the API (e.g. CSV export under /v1).
         navigateFallbackDenylist: [/^\/v1\//],
       },
     }),

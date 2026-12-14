@@ -1,10 +1,4 @@
-/*
- * Shared component primitives for the redesign, ported from
- * insyx-design-handoff/components.reference.css onto our own token names.
- * Classes are "ui"-prefixed to avoid colliding with Bootstrap's globally
- * imported base styles (e.g. its own .btn/.card). Grows page by page as more
- * of the redesign lands; not every mockup component has a class here yet.
- */
+/* Shared component primitives. The "ui" prefix avoids clashing with Bootstrap's global .btn/.card. */
 
 .mono {
   font-family: var(--font-mono);
@@ -269,8 +263,7 @@
   cursor: pointer;
 }
 
-/* Loading pattern shared across pages: a thin indeterminate bar under a card
-   header, plus skeleton rows shaped like the incoming content. */
+/* Loading pattern: a thin indeterminate bar under a card header plus skeleton rows. */
 .uiProgress {
   height: 2px;
   background: var(--border);
@@ -308,8 +301,7 @@
   }
 }
 
-/* Shared "← back to X" link/button — see components/common/BackLink.tsx.
-   Used for both a fixed destination (<Link>) and browser-history-back (<button>). */
+/* BackLink.tsx: styles both the <Link> and the history-back <button> variant. */
 .uiBackLink {
   display: inline-flex;
   align-items: center;
@@ -337,8 +329,7 @@
   height: 16px;
 }
 
-/* Shared chevron button for SidebarToggle (src/components/common/SidebarToggle.tsx)
-   — the single open/close control for a sliding or collapsible side panel. */
+/* SidebarToggle.tsx: open/close chevron for side panels. */
 .uiSidebarToggleBtn {
   width: 26px;
   height: 46px;
@@ -360,11 +351,7 @@
   color: var(--app-text);
 }
 
-/* Shared match highlight for Highlight.tsx — marks exactly the substring a
-   search term matched, wherever a search result is rendered. Fixed colors
-   (not theme variables) deliberately — a conventional "highlighter" amber
-   reads consistently in both themes, instead of reusing the accent color
-   already used for buttons/badges elsewhere. */
+/* Highlight.tsx search match. Fixed highlighter amber on purpose: it reads the same in both themes. */
 .uiHighlight {
   background: #ffe066;
   color: #1a1a1a;
@@ -373,10 +360,8 @@
   font-weight: 700;
 }
 
-/* Every dropdown: no native arrow (it ignored the theme and looked different
-   per browser), a chevron drawn in the theme's muted text color instead.
-   Longhands + select:not([multiple]) so a page's own `background:` shorthand
-   and padding (one class, lower specificity) keep their color but not the arrow. */
+/* Themed chevron instead of the native arrow, which ignores the theme. */
+/* Longhands at higher specificity: a page's one-class `background:` shorthand keeps its color but not the arrow. */
 select:not([multiple]) {
   appearance: none;
   -webkit-appearance: none;
@@ -390,7 +375,7 @@ select:not([multiple]) {
   cursor: pointer;
 }
 
-/* Compact dropdown for card headers and toolbars (same look as .uiInput, smaller). */
+/* Compact dropdown for card headers and toolbars. */
 .uiSelectSm {
   height: 30px;
   box-sizing: border-box;

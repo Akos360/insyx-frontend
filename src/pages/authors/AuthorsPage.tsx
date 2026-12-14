@@ -60,9 +60,7 @@ function AuthorSkeletonRows() {
 export default function AuthorsPage() {
   const navigate = useNavigate();
 
-  // Read once on mount, then kept in sync by the effect below — a
-  // copied/bookmarked URL reproduces the exact same filtered, sorted,
-  // paginated view. See SearchPage.tsx for the same pattern.
+  // Read once on mount, so a shared URL reproduces the same view (see SearchPage.tsx).
   const [initialParams, setSearchParams] = useSearchParams();
 
   const [offset, setOffset] = useState(() => {
@@ -85,15 +83,8 @@ export default function AuthorsPage() {
   );
 
 
-  // Offset reset lives in the SAME callback as each filter's own state
-  // update (here, and in every filter's onChange below) rather than a
-  // separate effect watching all the filter deps — a separate effect
-  // commits one render later, firing one wasted request with the new
-  // filter but the stale offset before the follow-up effect catches up.
-  // Skipped on the very first run: debouncedQuery/offset are already
-  // consistent from their own URL-restoring initializers, and firing this
-  // unconditionally on mount would reset a non-zero offset restored from a
-  // shared/bookmarked URL back to 0.
+  // Offset resets in the same callback as each filter update: a separate effect would fire
+  // one wasted request with the stale offset. Skipped on mount, so a URL-restored offset survives.
   const isFirstQueryRun = useRef(true);
   useEffect(() => {
     if (isFirstQueryRun.current) {
@@ -108,9 +99,7 @@ export default function AuthorsPage() {
     getAuthorCountries().then(setCountries).catch(() => {});
   }, []);
 
-  // Mirrors current filter/sort/paging state into the URL (replacing, not
-  // pushing, history entries) so the address bar is always a shareable
-  // snapshot of what's on screen.
+  // Mirrors state into the URL with replace, so the address bar is always shareable.
   useEffect(() => {
     const isDefaultSort = sorts.length === 1 && sorts[0].key === 'worksCount' && sorts[0].dir === 'desc';
     const { sortBy, sortDir } = encodeSorts(sorts);
@@ -375,7 +364,7 @@ export default function AuthorsPage() {
                           <span className="authorsAvatar" aria-hidden="true"><LuUser size={14} /></span>
                           <div className="authorsNameCellText">
                             <div className="searchRowTitle">
-                              {/* stopPropagation: the row's own click handler would navigate a second time. */}
+                              {/* stopPropagation: the row's own click handler would navigate again. */}
                               <Link to={`/author/${a.author_id}`} className="searchRowLink" onClick={(e) => e.stopPropagation()}>
                                 <Highlight text={humanizeAuthors(a.display_name) || a.author_id} query={debouncedQuery} />
                               </Link>

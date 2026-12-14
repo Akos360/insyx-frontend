@@ -4,12 +4,8 @@ import "./error-boundary.css";
 type Props = { children: ReactNode };
 type State = { error: Error | null };
 
-/**
- * A render error anywhere in the tree with no boundary above it white-screens
- * the whole app with no way back except a manual URL edit/reload. This is
- * the one, top-level catch-all — page-specific error states (a failed
- * fetch, "not found") should keep handling themselves inline as before.
- */
+// Top-level catch-all, so a render error doesn't white-screen the app.
+// Pages still handle their own fetch errors and "not found" states inline.
 export default class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
 
@@ -36,9 +32,7 @@ export default class ErrorBoundary extends Component<Props, State> {
           <button type="button" className="uiBtn uiBtnSecondary" onClick={this.reset}>
             Try again
           </button>
-          {/* A plain <a>, not a router Link — the error may have come from
-              inside the router's own tree, so a hard navigation is the one
-              recovery path guaranteed not to depend on it still working. */}
+          {/* A plain <a>, not a router Link: the error may come from the router itself. */}
           <a href="/explore" className="uiBtn uiBtnPrimary">
             Back to Overview
           </a>

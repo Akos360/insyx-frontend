@@ -1,5 +1,4 @@
-/* Shared loading-state pieces, built on .uiSkel (ui-kit.css) so every
-   skeleton across the app shares the same shimmer animation/timing. */
+/* Built on .uiSkel (ui-kit.css) so every skeleton shares one shimmer animation. */
 
 .skelRow {
   pointer-events: none;

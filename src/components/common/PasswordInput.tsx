@@ -2,7 +2,6 @@ import { useState, type InputHTMLAttributes } from "react";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 import "./PasswordInput.css";
 
-/** Password field with an eye button that shows/hides what was typed. */
 export default function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, "type">) {
   const [visible, setVisible] = useState(false);
   return (

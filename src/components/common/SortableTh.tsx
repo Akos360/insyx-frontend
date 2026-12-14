@@ -16,12 +16,8 @@ function SortIcon({ priority, dir, showBadge }: { priority: number; dir: "asc" |
   );
 }
 
-/**
- * Sortable list-table header (Search/Authors/Institutions). A real <button>
- * so it's keyboard-reachable; Shift+click — or Shift+Enter — adds the column
- * as an extra sort key instead of replacing the sort (see toggleSort).
- * aria-sort only on the primary sort column, per ARIA ("one header at a time").
- */
+// Shift+click or Shift+Enter adds the column as an extra sort key (see toggleSort).
+// aria-sort only on the primary column: ARIA allows one sorted header at a time.
 export default function SortableTh<K extends string>({
   sortKey,
   sorts,

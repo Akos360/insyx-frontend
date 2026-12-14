@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import AuthLayout from "./AuthLayout";
 
-/** Opened from the confirmation email: confirms the address, starts a session and enters the app. */
+// Opened from the confirmation email: confirms the address, starts a session and enters the app.
 export default function VerifyEmailPage() {
   const navigate = useNavigate();
   const { verifyEmail } = useAuth();

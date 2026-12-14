@@ -1,5 +1,4 @@
-// Maps seeded placeholder names ("Author 114") to deterministic, readable display
-// names — presentation-only, same number always maps to the same name.
+// Maps seeded placeholder names ("Author 114") to readable names; the same number always gets the same name.
 
 const FIRST_NAMES = [
   "James", "Mary", "John", "Patricia", "Robert", "Jennifer", "Michael", "Linda",
@@ -29,7 +28,7 @@ function humanizeOne(name: string): string {
   return `${first} ${last}`;
 }
 
-/** Humanizes a single name, or a "Name A; Name B; Name C" semicolon-joined list. */
+// Accepts one name or a "Name A; Name B" list.
 export function humanizeAuthors(authors: string | null | undefined): string {
   if (!authors) return "";
   return authors

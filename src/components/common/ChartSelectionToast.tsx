@@ -11,15 +11,11 @@ type Props = {
   onFilterCharts?: (searchParams: Record<string, string>) => void;
 };
 
-/** Floating bottom-right toast — used on the GraphPage grid, where a
- * selection isn't anchored to any one fixed panel. */
 export default function ChartSelectionToast({ selection, onClose, onFilterCharts }: Props) {
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
 
-  // Click anywhere outside the toast closes it; a click that opened it (on
-  // the chart itself) fires before this effect re-runs, so it's never
-  // immediately self-closed.
+  // The click that opened the toast fires before this effect runs, so it never self-closes.
   useEffect(() => {
     if (!selection) return;
     function handlePointerDown(e: MouseEvent) {

@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { YearStat, FieldStat, TypeStat, CountryStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat } from "../charts/buildChartOption";
+import type { YearStat, FieldStat, TypeStat, CountryStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat, TopicYearStat, EmergingTopicStat } from "../charts/buildChartOption";
 
 export type Work = {
   id: string;
@@ -11,7 +11,7 @@ export type Work = {
   authors: string;
   is_oa: boolean;
   source_name: string;
-  /** Set only when actively searching and the term hit the abstract — see WorksService.findAll. */
+  // Set only when a search term matched the abstract.
   matchSnippet?: string | null;
 };
 
@@ -71,13 +71,23 @@ export type WorksQuery = {
   yearFrom?: number;
   yearTo?: number;
   is_oa?: boolean;
+  scholarly?: boolean;
   limit?: number;
   offset?: number;
-  /** Comma-separated for multi-column sort, e.g. "field,citedByCount". */
+  // Comma-separated, paired by position: sortBy "field,citedByCount", sortDir "asc,desc".
   sortBy?: string;
-  /** Comma-separated, positionally paired with sortBy, e.g. "asc,desc". */
   sortDir?: string;
 };
+
+// Download link for a CSV export: a plain navigation, so the browser saves the file.
+function exportUrl(path: string, query: object): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return `${api.defaults.baseURL}${path}${qs ? `?${qs}` : ""}`;
+}
 
 export async function searchWorks(query: WorksQuery): Promise<WorksPage> {
   const res = await api.get<WorksPage>("/works", { params: query });
@@ -89,14 +99,8 @@ export async function getWorkDomains(): Promise<string[]> {
   return res.data;
 }
 
-/** Builds a direct download link for /works/export — a plain navigation, not an axios call. */
 export function buildExportCsvUrl(query: Omit<WorksQuery, "limit" | "offset">): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== "") params.set(key, String(value));
-  }
-  const qs = params.toString();
-  return `${api.defaults.baseURL}/works/export${qs ? `?${qs}` : ""}`;
+  return exportUrl("/works/export", query);
 }
 
 export async function getWorkFields(): Promise<string[]> {
@@ -150,9 +154,7 @@ export type AuthorsQuery = {
   minWorks?: number;
   limit?: number;
   offset?: number;
-  /** Comma-separated for multi-column sort, e.g. "country,citedByCount". */
   sortBy?: string;
-  /** Comma-separated, positionally paired with sortBy, e.g. "asc,desc". */
   sortDir?: string;
 };
 
@@ -161,14 +163,8 @@ export async function searchAuthors(query: AuthorsQuery): Promise<AuthorsPage> {
   return res.data;
 }
 
-/** Builds a direct download link for /works/authors/export — a plain navigation, not an axios call. */
 export function buildExportAuthorsCsvUrl(query: Omit<AuthorsQuery, "limit" | "offset">): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== "") params.set(key, String(value));
-  }
-  const qs = params.toString();
-  return `${api.defaults.baseURL}/works/authors/export${qs ? `?${qs}` : ""}`;
+  return exportUrl("/works/authors/export", query);
 }
 
 export async function getAuthorCountries(): Promise<string[]> {
@@ -194,14 +190,12 @@ export type AuthorDetail = {
   countryCode: string | null;
   firstInstitutionName: string | null;
   hIndex: number;
-  // Computed server-side from the author's *entire* paper list, not just
-  // the page in `papers` below — `papers` only holds one page.
+  // Over all the author's papers, not just the page in `papers`.
   totalCitations: number;
   fields: string[];
   yearsActive: { min: number; max: number } | null;
   papersByYear: { year: number; count: number }[];
   topCitedPapers: { id: string; title: string; cited_by_count: number }[];
-  /** Total papers the author has, independent of how many `papers` holds on this page. */
   papersTotal: number;
   limit: number;
   offset: number;
@@ -216,7 +210,7 @@ export async function getAuthor(
   return res.data;
 }
 
-/** Converts ISO 3166-1 alpha-2 country code to a flag emoji. */
+// ISO 3166-1 alpha-2 code to flag emoji.
 export function countryFlag(code: string | null): string {
   if (!code || code.length !== 2) return "";
   const offset = 127397;
@@ -228,9 +222,8 @@ export interface InstitutionProperties {
   workCount: number;
   authorCount: number;
   citationCount: number;
-  /** Citations per work — the color encoding (standard bibliometric impact measure) */
   citationsPerWork: number;
-  /** Normalized score 0–1 relative to the top institution in the current dataset */
+  // 0–1, relative to the top institution in the current result.
   score: number;
   countryCode: string;
 }
@@ -240,7 +233,7 @@ export interface InstitutionSummary {
   name: string;
   countryCode: string;
   workCount: number;
-  /** Only present from listInstitutions (/works/institutions), not the flat search endpoint. */
+  // Only from listInstitutions, not searchInstitutions.
   authorCount?: number;
   citationCount: number;
 }
@@ -343,9 +336,7 @@ export type InstitutionsQuery = {
   minWorks?: number;
   limit?: number;
   offset?: number;
-  /** Comma-separated for multi-column sort, e.g. "country,worksCount". */
   sortBy?: string;
-  /** Comma-separated, positionally paired with sortBy, e.g. "asc,desc". */
   sortDir?: string;
 };
 
@@ -354,14 +345,8 @@ export async function listInstitutions(query: InstitutionsQuery): Promise<Instit
   return res.data;
 }
 
-/** Builds a direct download link for /works/institutions/export — a plain navigation, not an axios call. */
 export function buildExportInstitutionsCsvUrl(query: Omit<InstitutionsQuery, "limit" | "offset">): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== "") params.set(key, String(value));
-  }
-  const qs = params.toString();
-  return `${api.defaults.baseURL}/works/institutions/export${qs ? `?${qs}` : ""}`;
+  return exportUrl("/works/institutions/export", query);
 }
 
 export type InstitutionDetail = {
@@ -412,9 +397,14 @@ export type ChartFilters = {
   domain?: string;
   field?: string;
   is_oa?: boolean;
-  /** "YYYY-YYYY,YYYY-YYYY,..." — only meaningful for getStatsTypePeriod. */
+  // Papers only: hides datasets, sample/specimen records and other non-paper entries.
+  scholarly?: boolean;
+  // "YYYY-YYYY,YYYY-YYYY,...", only read by getStatsTypePeriod.
   periods?: string;
 };
+
+// Tooltip for every "Scholarly works only" switch.
+export const SCHOLARLY_HINT = "Only papers (articles, preprints, books, theses, reports, reviews): hides datasets, sample and specimen records and other non-paper entries.";
 
 export async function getStatsByYear(filters: ChartFilters = {}): Promise<YearStat[]> {
   const res = await api.get<YearStat[]>("/works/stats/by-year", { params: filters });
@@ -458,5 +448,15 @@ export async function getStatsApc(filters: ChartFilters = {}): Promise<ApcStat[]
 
 export async function getStatsApcCitations(filters: ChartFilters = {}): Promise<ApcCitationStat[]> {
   const res = await api.get<ApcCitationStat[]>("/works/stats/apc-citations", { params: filters });
+  return res.data;
+}
+
+export async function getStatsTopicTrends(filters: ChartFilters = {}): Promise<TopicYearStat[]> {
+  const res = await api.get<TopicYearStat[]>("/works/stats/topic-trends", { params: filters });
+  return res.data;
+}
+
+export async function getStatsEmergingTopics(filters: ChartFilters = {}): Promise<EmergingTopicStat[]> {
+  const res = await api.get<EmergingTopicStat[]>("/works/stats/emerging-topics", { params: filters });
   return res.data;
 }

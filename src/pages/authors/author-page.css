@@ -1,60 +1,5 @@
 /* ── Authors list page ───────────────────────────────────────────────────── */
 
-.authorsRoot {
-  padding: 24px 28px;
-  max-width: 900px;
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.authorsTopBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.authorsTitle {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: var(--app-text);
-  margin: 0;
-}
-
-.authorsCount {
-  font-size: 0.85rem;
-  font-weight: 400;
-  color: var(--app-text-muted);
-  margin-left: 8px;
-}
-
-.authorsControls {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.authorsSearch {
-  padding: 6px 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 6px;
-  background: var(--app-surface);
-  color: var(--app-text);
-  font-size: 0.82rem;
-  width: 240px;
-}
-.authorsSearch:focus { outline: none; border-color: var(--app-accent, #6aaccc); }
-
-.authorsStatus {
-  color: var(--app-text-muted);
-  font-size: 0.85rem;
-  padding: 16px 0;
-}
-.authorsStatusError { color: #e05c5c; }
-
 .authorsList {
   display: flex;
   flex-direction: column;
@@ -101,14 +46,6 @@
   text-overflow: ellipsis;
 }
 
-.authorsInstitution {
-  font-size: 0.78rem;
-  color: var(--app-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .authorsCardMeta {
   display: flex;
   align-items: center;
@@ -136,9 +73,7 @@
   letter-spacing: 0.03em;
 }
 
-/* Always rendered (even without an ORCID) so it keeps reserving its layout
-   slot — otherwise the paper-count badge next to it shifts right on cards
-   that don't have one, since .authorsCardMeta would just be narrower overall. */
+/* Always rendered so cards without an ORCID keep the badge in the same place. */
 .authorsOrcidDotHidden {
   visibility: hidden;
 }
@@ -159,7 +94,7 @@
   padding: 24px 0;
 }
 
-/* header — mirrors the paper page header */
+/* Header mirrors the paper page header. */
 .authorHeader {
   display: flex;
   align-items: center;
@@ -225,7 +160,7 @@
   color: var(--accent-text);
 }
 
-/* stats — same strip as .paperStatsRow */
+/* Stats use the same strip as .paperStatsRow. */
 .authorStats {
   display: flex;
   flex-wrap: wrap;
@@ -253,7 +188,6 @@
   color: var(--text-3);
 }
 
-/* fields */
 .authorFieldRow {
   display: flex;
   flex-wrap: wrap;
@@ -273,7 +207,6 @@
   font-weight: 500;
 }
 
-/* section — a .uiCard */
 .authorSection,
 .authorChartBlock {
   display: flex;
@@ -300,23 +233,7 @@
   gap: 10px;
 }
 
-/* institutions */
-.authorInstitutionList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.authorInstitutionTag {
-  font-size: 12.5px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--panel-2);
-  border: 1px solid var(--border-strong);
-  color: var(--text-2);
-}
-
-/* body layout — same grid as .paperLayout */
+/* Same grid as .paperLayout. */
 .authorBody {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
@@ -324,7 +241,7 @@
   align-items: start;
 }
 
-/* papers list — divider rows inside the card, like the paper page's lists */
+/* Divider rows inside the card, like the paper page's lists. */
 .authorPaperList {
   display: flex;
   flex-direction: column;
@@ -399,7 +316,6 @@
   color: var(--text-3);
 }
 
-/* charts */
 .authorCharts {
   display: flex;
   flex-direction: column;
@@ -421,32 +337,7 @@
   white-space: nowrap;
 }
 
-.searchPaginationBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--app-border);
-  background: transparent;
-  color: var(--app-text);
-  font: inherit;
-  font-size: 0.8rem;
-  cursor: pointer;
-  border-radius: 3px;
-}
-
-.searchPaginationBtn:hover:not(:disabled) {
-  background: var(--app-overlay);
-}
-
-.searchPaginationBtn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* responsive (@container reacts to .appShellContent's actual width, not the
-   raw window — see app-shell.css) */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css). */
 @container (max-width: 1024px) {
   .authorBody {
     grid-template-columns: 1fr;
@@ -454,7 +345,6 @@
 }
 
 @media (max-width: 640px) {
-  .authorsRoot,
   .authorPage {
     padding: 16px;
   }

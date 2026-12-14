@@ -35,8 +35,7 @@
   flex-shrink: 0;
 }
 
-/* Institution names can be much longer than short field/type tags — let them
-   wrap onto multiple lines within the card instead of overflowing it. */
+/* Long institution names wrap inside the card instead of overflowing it. */
 .paperInstitutionTag {
   max-width: 100%;
   height: auto;
@@ -215,10 +214,8 @@
   flex-shrink: 0;
 }
 
-/* text-overflow/ellipsis only works on a single text node, not across flex
-   children — this has to live on the institution-name span itself, not the
-   flex row, or the whole line overflows and (with justify-content: flex-end
-   above) only its tail end stays visible instead of a clean "name…" truncation. */
+/* Ellipsis must be on the span itself, not the flex row, or the row overflows
+   and flex-end shows only the tail of the name. */
 .paperAuthorInstitution {
   white-space: nowrap;
   overflow: hidden;

@@ -6,8 +6,7 @@ import { SESSION_EXPIRED_EVENT } from "./afterLoginPath";
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthUser | null>(null);
-  // True until /auth/me resolves — httpOnly cookie can't be read directly, so
-  // this is the only way to know a session already exists.
+  // True until /auth/me resolves: the httpOnly cookie can't be read, so that is the only session check.
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {

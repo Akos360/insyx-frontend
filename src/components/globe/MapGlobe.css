@@ -15,13 +15,13 @@
   background: var(--app-bg);
 }
 
-/* hide maplibre attribution logo in compact view */
+/* Hide the MapLibre logo in the compact view. */
 .mapGlobeWrapperCompact .maplibregl-ctrl-bottom-left,
 .mapGlobeWrapperCompact .maplibregl-ctrl-bottom-right {
   display: none;
 }
 
-/* theme-match the nav controls */
+/* Theme-match the nav controls. */
 .maplibregl-ctrl-group {
   background: var(--app-surface-strong) !important;
   border: 1px solid var(--app-border) !important;
@@ -31,10 +31,7 @@
 .maplibregl-ctrl-group button {
   background-color: transparent !important;
   color: var(--app-text) !important;
-  /* .maplibregl-ctrl-group wraps its buttons in its own 1px border (see the
-     override below), on top of each button's own box — so to make the whole
-     group exactly as wide as .globeBtn (36px, border included), the buttons
-     themselves need to be 2px narrower than that. */
+  /* 2px narrower than .globeBtn, since the group adds its own 1px border on each side. */
   width: 34px !important;
   height: 34px !important;
 }
@@ -47,15 +44,12 @@
   filter: var(--app-icon-filter, none);
 }
 
-/* MapLibre's own icons are baked into their SVG data-URIs at a fixed 29px and
-   don't stretch to fill a bigger button (no background-size set upstream) —
-   they end up looking noticeably smaller/thinner than the custom buttons
-   right below them even though the buttons are now the same 36px box. */
+/* MapLibre's icons are fixed 29px SVGs and would look smaller than our 36px buttons. */
 .maplibregl-ctrl-icon {
   background-size: 100% 100% !important;
 }
 
-/* Shared styles for custom map buttons (2D/3D toggle, recenter) */
+/* Custom map buttons (2D/3D toggle, recenter, institutions). */
 .globeBtn {
   position: absolute;
   right: 10px;
@@ -106,12 +100,8 @@
 .mapGlobeWrapperCompact .globeResetBtn              { top: 198px; }
 .mapGlobeWrapperCompact .globeInstitutionsToggleBtn { top: 242px; }
 
-/* The explorer side panel (GlobePanel) overlays the map's right edge when
-   open, hiding these controls underneath it — shift them left by the panel
-   width instead, so they stay visible and usable alongside it.
-   MapLibre's own top-right container adds its own 10px right margin around
-   the nav control (see maplibre-gl.css), so it needs 10px less `right` than
-   .globeBtn for their edges to actually line up. */
+/* Shift the controls left of the open GlobePanel. MapLibre's container adds a 10px
+   margin, so it needs 10px less `right` than .globeBtn to line up. */
 .globeMapAreaPanelOpen .maplibregl-ctrl-top-right {
   right: 360px;
   transition: right 220ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -131,40 +121,85 @@
   .globeMapAreaPanelOpen .globeBtn                  { right: 10px; }
 }
 
-/* ─── Legend ──────────────────────────────────────────────────────────
-   Bottom-left is otherwise empty (attribution is disabled, nav/custom
-   controls are all top-right) — kept deliberately terse per its own design
-   brief: two short lines plus the current view's real counts, not a full
-   explanation. */
+/* ─── Legend (bottom-left is free: all controls are top-right) ─── */
 
 .globeLegend {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
+  left: 12px;
+  bottom: 12px;
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 8px 10px;
+  gap: 10px;
+  width: 280px;
+  max-width: calc(100% - 24px);
+  padding: 10px 12px;
   background: var(--app-surface-strong);
   border: 1px solid var(--app-border);
-  border-radius: 6px;
-  font-size: 0.68rem;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  font-size: 0.75rem;
   color: var(--app-text-muted);
-  line-height: 1.3;
+  line-height: 1.35;
   pointer-events: none;
+}
+
+.globeLegendCompact {
+  left: 8px;
+  bottom: 8px;
+  width: 180px;
+  gap: 6px;
+  padding: 7px 9px;
+  font-size: 0.68rem;
+}
+
+.globeLegendGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.globeLegendTitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--app-text);
+}
+
+.globeLegendCompact .globeLegendTitle { font-size: 0.72rem; }
+
+.globeLegendHint {
+  font-weight: 400;
+  color: var(--app-text-muted);
+}
+
+.globeLegendScale {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.globeLegendGradient {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.globeLegendEnds {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .globeLegendRow {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
 }
 
-.globeLegendSwatch {
-  width: 46px;
-  height: 8px;
-  border-radius: 4px;
+.globeLegendLine {
+  width: 36px;
+  height: 3px;
+  border-radius: 2px;
   flex-shrink: 0;
 }
 
@@ -172,29 +207,30 @@
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  width: 46px;
-  height: 13px;
+  width: 36px;
+  height: 16px;
   flex-shrink: 0;
 }
 
 .globeLegendBar {
   display: inline-block;
-  width: 7px;
+  width: 8px;
   border-radius: 1px;
   background: var(--app-text-muted);
-  opacity: 0.6;
+  opacity: 0.7;
 }
 
-.globeLegendBarSm { height: 4px;  }
-.globeLegendBarMd { height: 8px;  }
-.globeLegendBarLg { height: 13px; }
-
-.globeLegendText {
-  white-space: nowrap;
-}
+.globeLegendBarSm { height: 5px;  }
+.globeLegendBarMd { height: 10px; }
+.globeLegendBarLg { height: 16px; }
 
 .globeLegendRange {
   font-weight: 600;
   color: var(--app-text);
-  white-space: nowrap;
+}
+
+.globeLegendNote {
+  padding-top: 6px;
+  border-top: 1px solid var(--app-border);
+  font-size: 0.68rem;
 }

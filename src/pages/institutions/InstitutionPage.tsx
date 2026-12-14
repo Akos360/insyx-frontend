@@ -15,7 +15,7 @@ import {
 import { humanizeAuthors } from '../../utils/authorNames';
 import '../authors/author-page.css';
 
-// Matches the backend's own PaginationQueryDto default (see works.service.ts).
+// Matches the backend's PaginationQueryDto default.
 const PAGE_SIZE = 25;
 
 function humanizeSlug(value: string | null): string | null {
@@ -26,13 +26,8 @@ function humanizeSlug(value: string | null): string | null {
     .join(' ');
 }
 
-/**
- * One "load more" list (works or authors) as an infinite query: loaded pages
- * survive a refetch/refocus instead of collapsing back to the first page.
- * Both lists come back from the backend already ordered most-cited-first;
- * no client sort, since re-sorting only what's loaded so far (e.g. by title)
- * would silently hide higher-ranked items not yet loaded.
- */
+// Infinite query, so loaded pages survive a refetch. The backend orders most-cited-first;
+// no client sort, since re-sorting only the loaded pages would hide higher-ranked items.
 function useInstitutionList<T>(
   institutionId: string,
   list: 'works' | 'authors',
@@ -53,7 +48,7 @@ function useInstitutionList<T>(
   return { ...query, items, total: query.data?.pages[0].total ?? 0 };
 }
 
-/** Load-more button, or an inline retry if fetching the next page failed; nothing once all is loaded. */
+// Load-more button, or an inline retry if the next page failed; nothing once all is loaded.
 function LoadMore({ list, label }: { list: ReturnType<typeof useInstitutionList<unknown>>; label: string }) {
   if (list.isFetchNextPageError) {
     return <ErrorState message={`Couldn't load more ${label}.`} onRetry={() => list.fetchNextPage()} retrying={list.isFetchingNextPage} />;
@@ -74,9 +69,8 @@ function LoadMore({ list, label }: { list: ReturnType<typeof useInstitutionList<
 export default function InstitutionPage() {
   const { institutionId = '' } = useParams<{ institutionId: string }>();
 
-  // isPending, not isLoading — under PersistQueryClientProvider, isLoading is
-  // falsely false during the IndexedDB-restore window (pending but not yet
-  // fetching), which would flash the "not found" state on every hard refresh.
+  // isPending, not isLoading: under PersistQueryClientProvider isLoading is false during the
+  // IndexedDB restore, which would flash "not found" on every hard refresh.
   const { data: institution, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ['institution', institutionId],
     queryFn: () => getInstitution(institutionId),
@@ -123,8 +117,7 @@ export default function InstitutionPage() {
       </div>
     </div>
   );
-  // Unknown ids come back as a successful empty response — only that is
-  // "not found"; a failed request may well be for an institution that exists.
+  // Unknown ids return an empty success; only that is "not found", a failed request may be for an institution that exists.
   if (!institution) return (
     <div className="authorPage">
       {isError ? (

@@ -18,9 +18,7 @@
   flex-shrink: 0;
 }
 
-/* BackLink's shared .uiBackLink sets align-self: flex-start for its other
-   (column-layout) usages — in THIS row layout that pins it to the top edge
-   instead of centering it with its siblings. */
+/* .uiBackLink sets align-self: flex-start for column layouts; center it in this row. */
 .scTopBar .uiBackLink {
   align-self: center;
 }
@@ -85,17 +83,14 @@
   position: relative;
   padding: 16px;
   display: flex;
+  flex-direction: column;
   align-items: stretch;
-  /* The echarts canvas only re-measures on a debounced ResizeObserver tick
-     (see size-sensor's 60ms debounce), which doesn't fire until the sidebar's
-     width transition goes quiet — so for the transition's duration it's still
-     sized for the old width. Clip it so that lag never bleeds over the
-     sidebar; handleFiltersTransitionEnd (SingleChartPage.tsx) then forces an
-     immediate resize right as the transition completes. */
+  /* The canvas re-measures only after the sidebar transition (debounced), so clip it
+     meanwhile; handleFiltersTransitionEnd then resizes it at once. */
   overflow: hidden;
 }
 
-/* Zoom controls — same visual language as the globe's .globeBtn */
+/* Same look as the globe's .globeBtn. */
 .scZoomControls {
   position: absolute;
   top: 10px;
@@ -122,45 +117,29 @@
   background: var(--app-overlay, rgba(128, 128, 128, 0.18));
 }
 
-.scViewToggle {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+.scNote {
+  margin-top: 2px;
+  max-width: 60ch;
 }
 
-.scViewToggleBtn {
-  height: 28px;
-  padding: 0 10px;
+.scChartCanvas {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--app-surface-strong);
-  border: 1px solid var(--app-border);
-  border-radius: 5px;
-  color: var(--app-text);
-  font-size: 0.75rem;
-  font-weight: 600;
-  cursor: pointer;
 }
 
-.scViewToggleBtn:hover {
-  background: var(--app-overlay, rgba(128, 128, 128, 0.18));
-}
-
+/* Below the chart, not over it: the caption and note can run to 3 lines. */
 .scCount {
-  position: absolute;
-  bottom: 8px;
-  left: 16px;
+  flex: none;
+  padding-top: 6px;
   font-size: 0.7rem;
   color: var(--app-text-muted);
   opacity: 0.6;
 }
 
 /* ── filter sidebar toggle ── */
-/* Zero-width gutter sitting exactly on the chart/sidebar border — the
-   shared .uiSidebarToggleBtn (see SidebarToggle.tsx) inside it is
-   absolutely positioned off its left edge, so it stays put at that
-   border whether the sidebar is 220px or collapsed to 0. */
+/* Zero-width gutter on the chart/sidebar border, so the toggle stays on it whether
+   the sidebar is open or collapsed. */
 .scFiltersToggleWrap {
   width: 0;
   flex-shrink: 0;
@@ -258,23 +237,6 @@
 /* field checkboxes */
 .scFilterSectionFields { flex: 1; min-height: 0; }
 
-.scFieldList {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  overflow-y: auto;
-  max-height: 240px;
-}
-
-.scCheckLabel {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 0.82rem;
-  color: var(--app-text);
-  cursor: pointer;
-}
-
 .scClearBtn {
   background: none;
   border: none;
@@ -304,9 +266,7 @@
   color: var(--app-text);
 }
 
-/* Shows the chart-click selection (see ChartSelectionContent) inline in the
-   sidebar instead of a floating toast — set apart with its own background
-   since it's live/contextual, not a static filter control. */
+/* Chart-click selection shown inline; own background sets it apart from the filters. */
 .scSelectionPanel {
   padding: 10px;
   margin: 0 -4px;
@@ -315,15 +275,14 @@
   border: 1px solid var(--app-border);
 }
 
-/* ── responsive (@container reacts to .appShellContent's actual width, not
-   the raw window — see app-shell.css) ── */
+/* @container tracks .appShellContent's width, not the window (see app-shell.css). */
 @container (max-width: 1024px) {
   .scFilters { width: 160px; }
 }
 
 @container (max-width: 640px) {
   .scBody { flex-direction: column; }
-  /* Stacked layout — no side border to straddle, so the toggle doesn't apply. */
+  /* Stacked layout has no side border to straddle, so no toggle. */
   .scFiltersToggleWrap { display: none; }
   .scFilters,
   .scFilters.scFiltersCollapsed {

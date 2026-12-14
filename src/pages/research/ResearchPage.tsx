@@ -36,7 +36,6 @@ type TabId = (typeof TABS)[number]["id"];
 const PAGE_SIZE = 50;
 const NOTES_SAVE_DELAY_MS = 800;
 
-/** One research workspace: its paper pool's charts, papers, saved items, map and notes. */
 export default function ResearchPage() {
   const { researchId = "" } = useParams<{ researchId: string }>();
   const [params, setParams] = useSearchParams();
@@ -206,8 +205,7 @@ function ResearchHeader({
 function ChartsTab({ researchId }: { researchId: string }) {
   const { theme } = useTheme();
   const { data, queries } = useWorksStats({ researchId });
-  // The 3D type-period chart needs echarts-gl and only exists on /graph; everything else is shared.
-  const charts = CHART_LIST.filter((c) => !c.is3d);
+  const charts = CHART_LIST;
   const options = useMemo(() => {
     const ct = makeThemeColors(theme === "dark");
     return Object.fromEntries(charts.map((c) => [c.id, buildChartOption(c.id, data, ct)]));

@@ -1,7 +1,6 @@
 import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { PAGE_SIZE_OPTIONS } from "../../utils/pageSize";
 
-/** Footer bar shared by the Search/Authors/Institutions list tables. */
 export default function Pagination({
   offset,
   pageSize,
@@ -13,7 +12,7 @@ export default function Pagination({
   offset: number;
   pageSize: number;
   total: number;
-  /** Rows actually on the current page (the last page can be short). */
+  // Rows on the current page (the last page can be short).
   itemCount: number;
   onOffsetChange: (offset: number) => void;
   onPageSizeChange: (pageSize: number) => void;

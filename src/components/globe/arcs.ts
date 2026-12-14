@@ -5,11 +5,8 @@ type LngLat = [number, number];
 const rad = (d: number) => (d * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
 
-/**
- * Points along the great circle from `from` to `to` (the shortest path on the
- * globe), as [lng, lat]. Longitudes are unwrapped (may leave ±180), so a line
- * crossing the antimeridian stays one continuous stroke in the flat map too.
- */
+// Points along the great circle as [lng, lat]. Longitudes are unwrapped (may leave ±180),
+// so a line crossing the antimeridian stays one stroke in the flat map too.
 export function greatCircle(from: LngLat, to: LngLat, segments = 48): LngLat[] {
   const [l1, p1] = [rad(from[0]), rad(from[1])];
   const [l2, p2] = [rad(to[0]), rad(to[1])];
@@ -35,7 +32,7 @@ export function greatCircle(from: LngLat, to: LngLat, segments = 48): LngLat[] {
 
 export type Arc = { from: LngLat; to: LngLat; paperCount: number; label: string };
 
-/** Arcs as GeoJSON lines; `weight` is 0..1 on a log scale of the paper count, for width/opacity. */
+// `weight` is 0..1 on a log scale of the paper count, for width/opacity.
 export function arcsToGeoJson(arcs: Arc[]): FeatureCollection<LineString> {
   const max = Math.log1p(arcs.reduce((m, a) => Math.max(m, a.paperCount), 0)) || 1;
   return {

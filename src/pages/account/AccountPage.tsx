@@ -82,9 +82,7 @@ export default function AccountPage() {
 
   async function handleLogout() {
     await logout();
-    // replace: true — RequireAuth's own <Navigate to="/" replace/> already fires
-    // reactively once setUser(null) lands (this is a gated route); matching
-    // replace here avoids a duplicate "/" entry in history behind it.
+    // RequireAuth already redirects to "/" on logout; a push would leave a duplicate history entry.
     navigate("/", { replace: true });
   }
 
