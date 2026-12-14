@@ -48,7 +48,7 @@ describe("AuthorsPage", () => {
     vi.mocked(searchAuthors).mockResolvedValue({ items: [], total: 500, limit: 50, offset: 0 });
     renderPage();
     await waitFor(() => expect(searchAuthors).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByText("Next"));
+    await userEvent.click(await screen.findByText("Next"));
     await waitFor(() => expect(searchAuthors).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
     await userEvent.selectOptions(screen.getByLabelText(/country/i), "US");
     await waitFor(() => expect(searchAuthors).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, country: "US" })));
@@ -58,7 +58,7 @@ describe("AuthorsPage", () => {
     vi.mocked(searchAuthors).mockResolvedValue({ items: [], total: 500, limit: 50, offset: 0 });
     renderPage();
     await waitFor(() => expect(searchAuthors).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByText("Next"));
+    await userEvent.click(await screen.findByText("Next"));
     await waitFor(() => expect(searchAuthors).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
     await userEvent.selectOptions(screen.getByLabelText(/country/i), "US");
     await waitFor(() => expect(searchAuthors).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, country: "US" })));

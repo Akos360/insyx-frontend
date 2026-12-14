@@ -49,7 +49,7 @@ describe("SearchPage", () => {
     vi.mocked(searchWorks).mockResolvedValue({ items: [], total: 500, limit: 50, offset: 0 });
     renderPage();
     await waitFor(() => expect(searchWorks).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByText("Next"));
+    await userEvent.click(await screen.findByText("Next"));
     await waitFor(() => expect(searchWorks).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
     await userEvent.selectOptions(screen.getByLabelText(/field/i), "Computer Science");
     await waitFor(() => expect(searchWorks).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 0, field: "Computer Science" })));
@@ -59,7 +59,7 @@ describe("SearchPage", () => {
     vi.mocked(searchWorks).mockResolvedValue({ items: [], total: 500, limit: 50, offset: 0 });
     renderPage();
     await waitFor(() => expect(searchWorks).toHaveBeenCalledTimes(1));
-    await userEvent.click(screen.getByText("Next"));
+    await userEvent.click(await screen.findByText("Next"));
     await waitFor(() => expect(searchWorks).toHaveBeenLastCalledWith(expect.objectContaining({ offset: 50 })));
     await userEvent.type(screen.getByPlaceholderText(/search title or abstract/i), "gen");
     await waitFor(
