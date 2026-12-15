@@ -1,9 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { forgotPassword } from "../../api/auth";
+import { apiErrorMessage } from "../../api/errorMessage";
 import AuthLayout from "./AuthLayout";
+import HoneypotField from "../../components/auth/HoneypotField";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
 export default function ForgotPasswordPage() {
+  useDocumentTitle("Forgot password");
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState(""); // honeypot
   const [submitting, setSubmitting] = useState(false);
@@ -19,10 +23,7 @@ export default function ForgotPasswordPage() {
       // Backend returns the same response whether or not the email is registered (no enumeration).
       setSubmitted(true);
     } catch (err) {
-      const message =
-        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ??
-        "Something went wrong. Please try again.";
-      setError(Array.isArray(message) ? message.join(" ") : message);
+      setError(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -56,17 +57,7 @@ export default function ForgotPasswordPage() {
                 />
               </label>
 
-              <label className="homeHoneypot" aria-hidden="true">
-                Website
-                <input
-                  type="text"
-                  name="website"
-                  tabIndex={-1}
-                  autoComplete="off"
-                  value={website}
-                  onChange={(e) => setWebsite(e.target.value)}
-                />
-              </label>
+              <HoneypotField value={website} onChange={setWebsite} />
 
               {error ? <p className="homeError">{error}</p> : null}
 

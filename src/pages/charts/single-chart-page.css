@@ -223,6 +223,15 @@
   color: var(--app-text-muted);
   font-size: 0.85rem;
 }
+.scYearInput[aria-invalid="true"] { border-color: var(--danger); }
+/* Always rendered so aria-live announces the message when it appears. */
+.scFieldError {
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--danger);
+}
+/* Not display:none, which would drop the live region; cancel the section gap instead. */
+.scFieldError:empty { margin-top: -6px; }
 
 /* radio buttons */
 .scRadioLabel {

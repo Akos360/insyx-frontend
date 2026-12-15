@@ -9,7 +9,7 @@ import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionContent from '../../components/common/ChartSelectionContent';
 import SidebarToggle from '../../components/common/SidebarToggle';
 import { getStatsByYear, getWorkFields, SCHOLARLY_HINT } from '../../api/works';
-import { CHART_LIST } from '../../charts/chartList';
+import { CHART_LIST, chartAriaLabel } from '../../charts/chartList';
 import { CHART_SERIES, SERIES_FETCH, type StatsSeries } from '../../charts/useWorksStats';
 import {
   buildChartOption, makeThemeColors, DEFAULT_PERIODS, formatPeriodLabel,
@@ -17,13 +17,14 @@ import {
 } from '../../charts/buildChartOption';
 import { interpretChartClick, type ChartSelection, type EChartsClickParams } from '../../charts/chartSelection';
 import { useTheme } from '../../theme/useTheme';
+import { STATS_STALE_TIME } from '../../lib/queryPersist';
 import { useChartFilters, withFilters } from '../../charts/useChartFilters';
 import './single-chart-page.css';
 
 const MAX_PERIODS = 12;
 
 const EMPTY_STATS: ChartStatsData = {
-  byYear: [], byField: [], byType: [], byCountry: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
+  byYear: [], byType: [], byCountry: [], scatter: [], oaByYear: [], typePeriod: [], apc: [], apcCitations: [],
   topicTrends: [], emergingTopics: [],
 };
 
@@ -88,6 +89,10 @@ export default function SingleChartPage() {
   const validPeriods = useMemo(() => periods.filter(isValidPeriod), [periods]);
   const effectivePeriods = validPeriods.length > 0 ? validPeriods : DEFAULT_PERIODS;
   const periodLabels = useMemo(() => effectivePeriods.map(formatPeriodLabel), [effectivePeriods]);
+  // Says why the chart ignores what the user typed, instead of a silent fallback.
+  const periodsError = validPeriods.length === periods.length
+    ? ''
+    : `Periods need From ≤ To within 1800–2200; ${validPeriods.length > 0 ? 'invalid ones are ignored' : 'showing the defaults'}.`;
   const periodsParam = useMemo(
     () => (validPeriods.length > 0 ? encodePeriodsParam(validPeriods) : undefined),
     [validPeriods],
@@ -103,6 +108,8 @@ export default function SingleChartPage() {
       return next;
     }, { replace: true });
   }, [periodsParam, setSearchParams]);
+
+  const yearError = yearFrom !== '' && yearTo !== '' && yearFrom > yearTo ? 'From year is after To year, so no papers match.' : '';
 
   const { data: fields = [] } = useQuery({ queryKey: ['work-fields'], queryFn: getWorkFields });
 
@@ -120,10 +127,12 @@ export default function SingleChartPage() {
       prevQuery?.queryKey[1] === SERIES_FETCH[series].key && prevQuery.queryKey[3] === (isTypePeriodSeries ? periodsParam : undefined)
         ? prev
         : undefined,
+    staleTime: STATS_STALE_TIME,
   });
   const { data: byYear = [] } = useQuery({
     queryKey: ['stats', 'by-year', filterKey],
     queryFn: () => getStatsByYear(filters),
+    staleTime: STATS_STALE_TIME,
     placeholderData: (prev) => prev,
   });
 
@@ -232,6 +241,8 @@ export default function SingleChartPage() {
               option={option}
               notMerge
               style={{ width: '100%', height: '100%' }}
+              role="img"
+              aria-label={chartAriaLabel(meta)}
               onEvents={{ click: handleChartClick }}
             />
           </ChartStatus>
@@ -279,6 +290,9 @@ export default function SingleChartPage() {
                 type="number"
                 className="scYearInput"
                 placeholder="From"
+                aria-label="From year"
+                aria-invalid={yearError !== ''}
+                aria-describedby="scYearError"
                 value={yearFrom}
                 onChange={e => setYearFrom(e.target.value === '' ? '' : Number(e.target.value))}
               />
@@ -287,10 +301,14 @@ export default function SingleChartPage() {
                 type="number"
                 className="scYearInput"
                 placeholder="To"
+                aria-label="To year"
+                aria-invalid={yearError !== ''}
+                aria-describedby="scYearError"
                 value={yearTo}
                 onChange={e => setYearTo(e.target.value === '' ? '' : Number(e.target.value))}
               />
             </div>
+            <p id="scYearError" className="scFieldError" aria-live="polite">{yearError}</p>
           </div>
 
           {isTypePeriod && (
@@ -305,6 +323,9 @@ export default function SingleChartPage() {
                     type="number"
                     className="scYearInput"
                     placeholder="From"
+                    aria-label={`Period ${i + 1} from`}
+                    aria-invalid={!isValidPeriod(p)}
+                    aria-describedby="scPeriodsError"
                     value={Number.isNaN(p.from) ? '' : p.from}
                     onChange={e => {
                       const from = Number(e.target.value);
@@ -316,6 +337,9 @@ export default function SingleChartPage() {
                     type="number"
                     className="scYearInput"
                     placeholder="To"
+                    aria-label={`Period ${i + 1} to`}
+                    aria-invalid={!isValidPeriod(p)}
+                    aria-describedby="scPeriodsError"
                     value={Number.isNaN(p.to) ? '' : p.to}
                     onChange={e => {
                       const to = Number(e.target.value);
@@ -346,6 +370,7 @@ export default function SingleChartPage() {
                   + Add period
                 </button>
               )}
+              <p id="scPeriodsError" className="scFieldError" aria-live="polite">{periodsError}</p>
             </div>
           )}
 

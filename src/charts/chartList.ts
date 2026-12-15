@@ -27,10 +27,9 @@ export const CHART_LIST: ChartMeta[] = [
     note: 'Older papers have had longer to collect citations, so recent years are expected to be lower. Years with fewer than 30 papers are left out.',
   },
   { id: 'papers-by-country',  title: 'Papers by Country' },
-  { id: 'papers-by-field',    title: 'Papers by Field' },
   { id: 'papers-by-type',     title: 'Papers by Publication Type' },
   { id: 'citations-per-paper-by-type', title: 'Citations per Paper by Type' },
-  // Grouped by type, since field has one value in this corpus. Swap back once it has more.
+  // By type, not field: the corpus has one field (Computer Science), so a field chart is one bar.
   { id: 'type-period',        title: 'Publication Type by Period' },
   { id: 'apc-by-publisher',   title: 'Average APC by Journal' },
   {
@@ -44,3 +43,8 @@ export const CHART_LIST: ChartMeta[] = [
     note: 'Total citations mostly follow how many papers a year has and how long they have had to be cited.',
   },
 ];
+
+// Text alternative for the chart canvas, which screen readers can't read.
+export function chartAriaLabel(meta: ChartMeta): string {
+  return meta.note ? `${meta.title} chart. ${meta.note}` : `${meta.title} chart`;
+}

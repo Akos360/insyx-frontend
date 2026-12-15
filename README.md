@@ -11,8 +11,8 @@ React SPA for Insyx — a Science-of-Science Explorer. Allows browsing, searchin
 - `TanStack React Query` — async data fetching and caching
 - `Axios` — HTTP client
 - `ECharts` (`echarts-for-react`) — interactive charts
-- `MapLibre GL JS` — vector tile globe with full zoom quality; 3D institution bars (fill-extrusion) and a 2D country choropleth
-- `world-atlas` + `topojson-client` — low-res country boundary geometry for the 2D choropleth; `i18n-iso-countries` bridges its numeric country IDs to our alpha-2 `country_code`
+- `MapLibre GL JS` — vector tile globe with full zoom quality; 3D institution pillars (fill-extrusion) and an optional country choropleth
+- `deck.gl` (`@deck.gl/maplibre` `ArcLayer`) — 3D collaboration arcs inside the MapLibre map; loaded on demand, only once arcs are shown
 - `React Icons` (`react-icons/lu`, Lucide set) — icon library for the redesigned app shell/pages
 - `IBM Plex Sans` / `IBM Plex Mono` — UI and tabular-number typefaces, loaded from Google Fonts
 - `Vitest` + `@testing-library/react` — unit tests
@@ -31,7 +31,9 @@ Profile editing (name/email/affiliation/password) lives on `/account`, not `/set
 
 The app shell (sidebar, top bar, avatar menu) and the Search/Paper/Account/Settings pages follow a token-based design system ported from an external design-handoff mockup (not part of this repo): colors/spacing/typography as CSS custom properties in `src/App.css` (`--bg`, `--panel`, `--primary`, `--c1`…`--c5` for field colors, etc.), plus shared component classes in `src/styles/ui-kit.css` (`uiCard`, `uiBtn`, `uiTag`, `uiInput`, skeleton/progress loading states). `--app-*` variables are aliases of the same tokens; use the plain names in new code.
 
-Theme is three-way (Dark / Light / System), controlled only from `/settings`, persisted to `localStorage`, and applied via `data-theme` on `<html>` (removed entirely for "System", which falls back to `prefers-color-scheme`).
+Theme is three-way (Dark / Light / System), set on `/settings`, persisted to `localStorage`, and applied via `data-theme` on `<html>` (removed entirely for "System", which falls back to `prefers-color-scheme`). The top-bar switch (also on the auth pages) flips between Light and Dark; "System" is restored from `/settings`.
+
+Shared UI feedback: `useToast().show(message, { tone })` (`src/components/common/ToastProvider.tsx`, mounted in `App.tsx`) for short confirmations such as "Changes saved."; the browser tab title follows the top-bar page name, and detail pages use the paper/author/institution name (`src/lib/useDocumentTitle.ts`).
 
 ## Environment Variables
 
@@ -53,16 +55,16 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 
 | Path | Page | Description |
 |---|---|---|
-| `/` | `HomePage` | Login / register |
+| `/` | `HomePage` | Login / register (optional name) |
 | `/forgot-password` | `ForgotPasswordPage` | Request a password-reset link |
 | `/reset-password` | `ResetPasswordPage` | Set a new password from a reset link (`?token=`) |
 | `/verify-email` | `VerifyEmailPage` | Confirm the email from the registration link (`?token=`), then sign in |
 | `/explore` | `ExplorePage` | Overview cards for all modules |
-| `/search` | `SearchPage` | Paper search: query/field/sort toolbar, domain/year/OA filters, CSV export, sortable table |
+| `/search` | `SearchPage` | Paper search: query/field/sort toolbar (sort-direction button on all three lists), domain/year/OA filters, CSV export, sortable table |
 | `/paper/:id` | `PaperPage` | Single paper detail (type/domain/field tags, stats, topics, sortable authors, institutions) |
-| `/authors` | `AuthorsPage` | Author list, searchable/sortable (papers/citations/name) |
+| `/authors` | `AuthorsPage` | Author list, searchable/sortable (papers/citations/name), row selection to add to a research |
 | `/author/:authorId` | `AuthorPage` | Single author detail with sortable publication list (year/citations/title) |
-| `/institutions` | `InstitutionsPage` | Institution list, searchable/sortable (works/citations/name) |
+| `/institutions` | `InstitutionsPage` | Institution list, searchable/sortable (works/citations/name), row selection to add to a research |
 | `/institution/:institutionId` | `InstitutionPage` | Single institution detail — separate sortable Works and Authors lists |
 | `/graph` | `GraphPage` | Chart gallery overview |
 | `/graph/:chartId` | `SingleChartPage` | Full-screen individual chart |
@@ -76,23 +78,30 @@ All three are baked into the bundle at build time. For the Docker image, `docker
 
 > **Charts (`src/charts/`)**: `chartList.ts` is the registry (order = priority; topic trends
 > first), `useWorksStats.ts` fetches only the series a chart needs, and
-> `buildChartOption.ts` builds every ECharts option from one 8-colour palette (light and
-> dark variants). Long category lists fold into an "Other (n)" bar, the current
+> `buildChartOption.ts` builds every ECharts option from one 8-colour palette plus a
+> single-hue blue ramp for magnitudes (light and dark variants). There is no "papers by
+> field" chart: the corpus has one field, so type is the category charts split by. Long category lists fold into an "Other (n)" bar, the current
 > (incomplete) year is shaded, and years with too few papers are left out of
 > ratio charts. Charts, search and research pools share the same filters, kept in the
 > URL: years, domain, field and "Scholarly works only" (`scholarly=true`, hides
 > datasets/specimen records; off by default).
 
-> **Globe (`MapGlobe.tsx`)**: 3D mode renders each institution as a fill-extrusion
-> bar at its lat/lng — footprint size from author count, height from works count,
-> color from citations-per-work (log-scaled on all three; institutions without
-> coordinates yet are simply not plotted). 2D mode instead shows a country
-> choropleth colored by total work count (`/works/institutions/by-country`,
-> joined to `world-atlas`'s country polygons via their numeric id). Zoom-based
-> LOD (`/works/institutions/map`) limits markers to the biggest ones at low
-> zoom, revealing smaller institutions as you zoom in. Clicking a bar opens the
-> right-hand explorer panel (`GlobePanel.tsx`) with that institution's works and
-> authors, each navigable. maplibre-gl's tile worker also needed two build-time
+> **Globe (`MapGlobe.tsx`, `institutionLayers.ts`, `arcLayers.ts`)**: 3D mode
+> shows each institution as a pillar: height from works, color from papers and
+> authors (log scale). All institutions load once (`/works/institutions/map`,
+> ranked biggest first); the GPU shows the top `rank`s for the zoom and fades the
+> rest in as you zoom, with labels for the biggest. Institutions at the same
+> coordinates are packed in hexagonal rings around the biggest. From zoom 8 the
+> globe turns into a flat map (switched by zoom in `MapGlobe.tsx`), from zoom 11
+> the basemap's campus areas and from zoom 14 its 3D buildings appear. 2D mode
+> shows dots. Bottom-right toggles (stacked upward): institutions, country
+> shading (paper count per country, `/works/institutions/by-country`, off by
+> default, both projections) and collaboration arcs (top 30 country pairs,
+> filterable by country), drawn as 3D arcs by deck.gl. Hover shows a tooltip;
+> clicking an institution opens the explorer panel (`GlobePanel.tsx`), shows its
+> partner arcs and outlines its city from zoom 8 (`cityBorder.ts`, looked up once
+> per selection in OpenStreetMap Nominatim, which `security-headers.conf` allows).
+> maplibre-gl's tile worker also needed two build-time
 > fixes to load at all under Vite/nginx — see `scripts/copy-maplibre-worker.mjs`
 > and the `.mjs` MIME-type block in `nginx.conf`.
 
@@ -109,7 +118,7 @@ insyx-frontend/
 │   │   ├── auth/     # RequireAuth, GoogleSignInButton
 │   │   ├── charts/   # GraphPreview, ChartStatus
 │   │   ├── common/   # BackLink, Pagination, SortableTh, Skeletons, ErrorBoundary, row selection, …
-│   │   ├── globe/    # MapGlobe (MapLibre), GlobePanel, arcs, choropleth, globeViewStore
+│   │   ├── globe/    # MapGlobe (MapLibre), institution/arc/city layers, GlobePanel, choropleth, globeViewStore
 │   │   ├── layout/   # AppShell, Navbar, Sidebar, AvatarMenu, ThemeToggle
 │   │   ├── network/  # NetPreview
 │   │   ├── research/ # AddToResearchButton, PoolFiltersEditor, ResearchMap

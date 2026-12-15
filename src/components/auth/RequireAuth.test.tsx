@@ -43,11 +43,12 @@ function renderAt(path: string) {
 }
 
 describe("RequireAuth", () => {
-  it("renders nothing while the initial auth check is loading", () => {
+  it("shows a busy loading bar while the initial auth check runs", () => {
     vi.mocked(useAuth).mockReturnValue(mockAuthValue({ loading: true }));
 
-    const { container } = renderAt("/settings");
-    expect(container).toBeEmptyDOMElement();
+    renderAt("/settings");
+    expect(screen.getByRole("status", { name: "Checking your session" })).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByText("settings page")).not.toBeInTheDocument();
   });
 
   it("redirects to / when not logged in", () => {

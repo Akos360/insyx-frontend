@@ -61,7 +61,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </ul>
         </div>
 
-        <ThemeToggle compact />
+        <ThemeToggle />
       </section>
 
       <section className="authMain">

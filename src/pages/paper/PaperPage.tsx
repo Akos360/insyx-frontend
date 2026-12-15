@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { useNavigate, useParams, Link } from "react-router-dom";
+import { useParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   LuBookOpen,
@@ -17,7 +17,8 @@ import {
 } from "react-icons/lu";
 import BackLink from "../../components/common/BackLink";
 import AddToResearchButton from "../../components/research/AddToResearchButton";
-import ErrorState from "../../components/common/ErrorState";
+import { DetailUnavailable } from "../../components/common/PageState";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import { countryFlag, getWork, getWorkCoAuthors, getWorkTopics } from "../../api/works";
 import { humanizeAuthors } from "../../utils/authorNames";
 import { fieldColorVar } from "../../utils/fieldColor";
@@ -68,7 +69,6 @@ const LANGUAGE_NAMES: Record<string, string> = {
 
 export default function PaperPage() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
 
   // isPending, not isLoading: under PersistQueryClientProvider isLoading is false during the
   // IndexedDB restore, which would flash "not found" on every hard refresh.
@@ -77,6 +77,7 @@ export default function PaperPage() {
     queryFn: () => getWork(id!),
     enabled: !!id,
   });
+  useDocumentTitle(paper?.title ?? "Paper");
 
   const { data: coAuthors = [] } = useQuery({
     queryKey: ["works", "co-authors", id],
@@ -143,7 +144,7 @@ export default function PaperPage() {
   if (isPending) {
     return (
       <main className="paperPage">
-        <BackLink label="Back" />
+        <BackLink fallback="/search" label="Back" />
         <header className="paperHeader">
           <div className="paperTagRow">
             {Array.from({ length: 3 }).map((_, i) => (
@@ -182,25 +183,11 @@ export default function PaperPage() {
     );
   }
 
-  // Unknown ids come back as a successful empty response — only that is
-  // "not found"; a failed request may well be for a paper that exists.
   if (!paper) {
-    if (isError) {
-      return (
-        <main className="paperPage">
-          <BackLink label="Back" />
-          <ErrorState message="Couldn't load this paper." onRetry={refetch} retrying={isFetching} />
-        </main>
-      );
-    }
     return (
       <main className="paperPage">
-        <div className="paperPageStatus">
-          <p>Paper not found.</p>
-          <button type="button" className="uiBtn uiBtnSecondary" onClick={() => navigate("/search")}>
-            Back to search
-          </button>
-        </div>
+        <BackLink fallback="/search" label="Back" />
+        <DetailUnavailable noun="paper" isError={isError} onRetry={refetch} retrying={isFetching} />
       </main>
     );
   }
@@ -209,7 +196,7 @@ export default function PaperPage() {
 
   return (
     <main className="paperPage">
-      <BackLink label="Back" />
+      <BackLink fallback="/search" label="Back" />
 
       <header className="paperHeader">
         <div className="paperTagRow">

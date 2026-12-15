@@ -114,22 +114,13 @@
   font-weight: 600;
 }
 
-.accountError,
-.accountSuccess {
+.accountError {
   margin: 0;
   padding: 10px 12px;
   border-radius: 8px;
   font-size: 0.88rem;
-}
-
-.accountError {
   background: var(--danger-soft);
   color: var(--danger);
-}
-
-.accountSuccess {
-  background: var(--accent-soft);
-  color: var(--accent-text);
 }
 
 .accountFormFooter {

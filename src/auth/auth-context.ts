@@ -1,11 +1,11 @@
 import { createContext } from "react";
-import type { AuthUser, Credentials, ProfileUpdate, RegisterResult } from "../api/auth";
+import type { AuthUser, Credentials, ProfileUpdate, RegisterInput, RegisterResult } from "../api/auth";
 
 export type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   login: (credentials: Credentials) => Promise<void>;
-  register: (credentials: Credentials) => Promise<RegisterResult>;
+  register: (input: RegisterInput) => Promise<RegisterResult>;
   verifyEmail: (token: string) => Promise<void>;
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;

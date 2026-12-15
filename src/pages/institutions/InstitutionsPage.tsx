@@ -5,13 +5,17 @@ import {
   LuSearch, LuSlidersHorizontal, LuX, LuBuilding2, LuDownload,
 } from 'react-icons/lu';
 import { listInstitutions, getInstitutionsByCountry, buildExportInstitutionsCsvUrl, type InstitutionsQuery } from '../../api/works';
-import { toggleSort, encodeSorts, decodeSorts, type SortSpec } from '../../utils/multiSort';
+import { toggleSort, encodeSorts, decodeSorts, flipPrimaryDir, type SortSpec } from '../../utils/multiSort';
 import { parsePageSize } from '../../utils/pageSize';
 import { toSearchParams, toFiniteNumber } from '../../utils/urlSync';
 import Highlight from '../../components/common/Highlight';
 import SortableTh from '../../components/common/SortableTh';
+import SortDirButton from '../../components/common/SortDirButton';
 import Pagination from '../../components/common/Pagination';
 import ErrorState from '../../components/common/ErrorState';
+import SelectionCheckbox from '../../components/common/SelectionCheckbox';
+import { useRowSelection } from '../../components/common/useRowSelection';
+import AddToResearchButton from '../../components/research/AddToResearchButton';
 import '../search/search-page.css';
 
 type SortKey = 'name' | 'worksCount' | 'citedByCount' | 'authorCount' | 'country';
@@ -36,6 +40,7 @@ function InstitutionSkeletonRows() {
     <>
       {Array.from({ length: SKELETON_ROWS }).map((_, i) => (
         <tr key={i} className="searchTr searchTrSkeleton">
+          <td className="searchTd searchTdCheck" />
           <td className="searchTd searchColCompact searchTdCountrySep"><div className="uiSkel" style={{ height: 12, width: 28 }} /></td>
           <td className="searchTd searchTdTitle">
             <div className="uiSkel" style={{ height: 13, width: `${55 + (i % 3) * 10}%` }} />
@@ -122,6 +127,9 @@ export default function InstitutionsPage() {
     placeholderData: (prev) => prev,
   });
   const items = data?.items ?? [];
+  const selection = useRowSelection();
+  const pageRows = items.map((i) => ({ id: i.id, label: i.name || i.id }));
+  const pageSelected = pageRows.filter((r) => selection.selected.has(r.id)).length;
   const total = data?.total ?? 0;
 
   function handleSort(key: SortKey, shiftKey: boolean) {
@@ -190,6 +198,7 @@ export default function InstitutionsPage() {
               ))}
             </select>
           </label>
+          <SortDirButton dir={sorts[0].dir} onToggle={() => { setOffset(0); setSorts(flipPrimaryDir); }} />
 
           {sorts.length > 1 && (
             <button
@@ -238,6 +247,21 @@ export default function InstitutionsPage() {
         )}
       </div>
 
+      {selection.selected.size > 0 && (
+        <div className="searchSelectionBar">
+          <span className="searchSelectionCount">
+            {selection.selected.size} institution{selection.selected.size !== 1 ? "s" : ""} selected
+          </span>
+          <AddToResearchButton
+            key={[...selection.selected.keys()].join(",")}
+            items={[...selection.selected].map(([refId, label]) => ({ kind: "institution", refId, label }))}
+          />
+          <button type="button" className="uiBtn uiBtnGhost" onClick={selection.clear}>
+            Clear
+          </button>
+        </div>
+      )}
+
       <section className="uiCard searchResultsCard">
         <div className="uiCardHead">
           <div className="uiCardTitle">
@@ -276,6 +300,15 @@ export default function InstitutionsPage() {
             <table className={'searchTable' + (isPlaceholderData ? ' searchTableStale' : '')}>
               <thead>
                 <tr>
+                  <th className="searchTh searchThCheck">
+                    <SelectionCheckbox
+                      label="Select all institutions on this page"
+                      checked={pageRows.length > 0 && pageSelected === pageRows.length}
+                      indeterminate={pageSelected > 0 && pageSelected < pageRows.length}
+                      disabled={loading}
+                      onChange={() => selection.togglePage(pageRows)}
+                    />
+                  </th>
                   <SortableTh className="searchTh searchColCompact searchThCountry searchThCountrySep" sortKey="country" sorts={sorts} onSort={handleSort}>
                     Country
                   </SortableTh>
@@ -298,7 +331,18 @@ export default function InstitutionsPage() {
                   <InstitutionSkeletonRows />
                 ) : (
                   items.map((i) => (
-                    <tr key={i.id} className="searchTr" onClick={() => navigate(`/institution/${i.id}`)}>
+                    <tr
+                      key={i.id}
+                      className={`searchTr${selection.selected.has(i.id) ? ' searchTrSelected' : ''}`}
+                      onClick={() => navigate(`/institution/${i.id}`)}
+                    >
+                      <td className="searchTd searchTdCheck" onClick={(e) => e.stopPropagation()}>
+                        <SelectionCheckbox
+                          label={`Select ${i.name || i.id}`}
+                          checked={selection.selected.has(i.id)}
+                          onChange={() => selection.toggle(i.id, i.name || i.id)}
+                        />
+                      </td>
                       <td className="searchTd searchColCompact searchTdCountrySep">
                         {i.countryCode || '—'}
                       </td>

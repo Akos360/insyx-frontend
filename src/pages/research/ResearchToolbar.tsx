@@ -5,12 +5,8 @@ import {
   freezeResearch, getResearchCitations, listResearchShares, researchCsvUrl, shareResearch, unfreezeResearch,
   unshareResearch, type ResearchDetail,
 } from "../../api/research";
+import { apiErrorMessage } from "../../api/errorMessage";
 import { buildBibTeXFile } from "../../utils/bibtex";
-
-function apiMessage(err: unknown, fallback: string): string {
-  const m = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
-  return Array.isArray(m) ? m.join(" ") : m ?? fallback;
-}
 
 function downloadText(text: string, filename: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -38,7 +34,7 @@ export default function ResearchToolbar({ research }: { research: ResearchDetail
       setError(null);
       downloadText(buildBibTeXFile(rows), `insyx-${fileSlug(research.name)}.bib`, "application/x-bibtex");
     },
-    onError: (e) => setError(apiMessage(e, "Could not build the BibTeX file.")),
+    onError: (e) => setError(apiErrorMessage(e, "Could not build the BibTeX file.")),
   });
 
   const freeze = useMutation({
@@ -47,7 +43,7 @@ export default function ResearchToolbar({ research }: { research: ResearchDetail
       setError(null);
       qc.invalidateQueries({ queryKey: ["research"] });
     },
-    onError: (e) => setError(apiMessage(e, "Could not change the freeze.")),
+    onError: (e) => setError(apiErrorMessage(e, "Could not change the freeze.")),
   });
 
   return (
@@ -136,7 +132,7 @@ function SharePanel({ researchId }: { researchId: string }) {
         />
         <button type="submit" className="uiBtn uiBtnPrimary" disabled={add.isPending}>Share</button>
       </form>
-      {add.isError && <p className="researchError" role="alert">{apiMessage(add.error, "Could not share.")}</p>}
+      {add.isError && <p className="researchError" role="alert">{apiErrorMessage(add.error, "Could not share.")}</p>}
       {isPending ? (
         <p className="researchMuted">Loading…</p>
       ) : shares.length === 0 ? (

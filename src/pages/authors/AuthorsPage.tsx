@@ -6,11 +6,12 @@ import {
 } from 'react-icons/lu';
 import { searchAuthors, getAuthorCountries, buildExportAuthorsCsvUrl, type AuthorsQuery } from '../../api/works';
 import { humanizeAuthors } from '../../utils/authorNames';
-import { toggleSort, encodeSorts, decodeSorts, type SortSpec } from '../../utils/multiSort';
+import { toggleSort, encodeSorts, decodeSorts, flipPrimaryDir, type SortSpec } from '../../utils/multiSort';
 import { parsePageSize } from '../../utils/pageSize';
 import { toSearchParams, toFiniteNumber } from '../../utils/urlSync';
 import Highlight from '../../components/common/Highlight';
 import SortableTh from '../../components/common/SortableTh';
+import SortDirButton from '../../components/common/SortDirButton';
 import Pagination from '../../components/common/Pagination';
 import ErrorState from '../../components/common/ErrorState';
 import SelectionCheckbox from '../../components/common/SelectionCheckbox';
@@ -207,6 +208,7 @@ export default function AuthorsPage() {
               ))}
             </select>
           </label>
+          <SortDirButton dir={sorts[0].dir} onToggle={() => { setOffset(0); setSorts(flipPrimaryDir); }} />
 
           {sorts.length > 1 && (
             <button

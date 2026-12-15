@@ -6,6 +6,8 @@ import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
 import AddToResearchButton from '../../components/research/AddToResearchButton';
 import ErrorState from '../../components/common/ErrorState';
+import { DetailUnavailable } from '../../components/common/PageState';
+import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { WorkRowSkeleton, ChartSkeleton } from '../../components/common/Skeletons';
 import { getAuthor, countryFlag } from '../../api/works';
 import { humanizeAuthors } from '../../utils/authorNames';
@@ -38,6 +40,8 @@ export default function AuthorPage() {
     enabled: !!authorId,
   });
   const profile = data?.pages[0];
+  const displayName = profile ? humanizeAuthors(profile.displayName) || authorId : '';
+  useDocumentTitle(displayName || 'Author');
   const papers = useMemo(() => data?.pages.flatMap((p) => p?.papers ?? []) ?? [], [data]);
 
   // Stats and charts come from the server's full paper list; `papers` holds only the loaded pages.
@@ -95,7 +99,7 @@ export default function AuthorPage() {
 
   if (isPending) return (
     <div className="authorPage">
-      <BackLink to="/authors" label="All Authors" />
+      <BackLink fallback="/authors" label="Back" />
       <div className="authorHeader">
         <div className="authorHeaderMain">
           <span className="uiSkel" style={{ width: 40, height: 40, borderRadius: '50%' }} />
@@ -127,28 +131,20 @@ export default function AuthorPage() {
       </div>
     </div>
   );
-  // Unknown ids return an empty success; only that is "not found", a failed request may be for an author that exists.
   if (!profile) return (
     <div className="authorPage">
-      {isError ? (
-        <>
-          <BackLink to="/authors" label="All Authors" />
-          <ErrorState message="Couldn't load this author." onRetry={refetch} retrying={isFetching} />
-        </>
-      ) : (
-        <div className="authorStatus">Author not found. <Link to="/authors">Back to authors</Link></div>
-      )}
+      <BackLink fallback="/authors" label="Back" />
+      <DetailUnavailable noun="author" isError={isError} onRetry={refetch} retrying={isFetching} />
     </div>
   );
 
   const flag = countryFlag(profile.countryCode);
-  const displayName = humanizeAuthors(profile.displayName) || authorId;
   // OpenAlex stores the ORCID as a full URL; keep only the bare id.
   const orcidId = profile.orcid?.replace(/^https?:\/\/orcid\.org\//, '');
 
   return (
     <div className="authorPage">
-      <BackLink to="/authors" label="All Authors" />
+      <BackLink fallback="/authors" label="Back" />
 
       <div className="authorHeader">
         <div className="authorHeaderMain">

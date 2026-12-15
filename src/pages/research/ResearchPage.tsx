@@ -15,7 +15,7 @@ import Pagination from "../../components/common/Pagination";
 import ChartStatus from "../../components/charts/ChartStatus";
 import PoolFiltersEditor from "../../components/research/PoolFiltersEditor";
 import ResearchMap from "../../components/research/ResearchMap";
-import { CHART_LIST } from "../../charts/chartList";
+import { CHART_LIST, chartAriaLabel } from "../../charts/chartList";
 import { buildChartOption, makeThemeColors } from "../../charts/buildChartOption";
 import { useWorksStats, CHART_SERIES } from "../../charts/useWorksStats";
 import { useTheme } from "../../theme/useTheme";
@@ -220,7 +220,9 @@ function ChartsTab({ researchId }: { researchId: string }) {
             <div className="researchChartHead">{c.title}</div>
             <div className="researchChartBody">
               <ChartStatus query={queries[series]} empty={data[series].length === 0}>
-                <ReactECharts option={options[c.id]} style={{ height: "100%", width: "100%" }} notMerge />
+                <div role="img" aria-label={chartAriaLabel(c)} style={{ height: "100%" }}>
+                  <ReactECharts option={options[c.id]} style={{ height: "100%", width: "100%" }} notMerge />
+                </div>
               </ChartStatus>
             </div>
           </div>

@@ -10,6 +10,10 @@ vi.mock("../../api/works", async () => {
   const actual = await vi.importActual<typeof import("../../api/works")>("../../api/works");
   return { ...actual, listInstitutions: vi.fn(), getInstitutionsByCountry: vi.fn() };
 });
+vi.mock("../../api/research", async () => {
+  const actual = await vi.importActual<typeof import("../../api/research")>("../../api/research");
+  return { ...actual, listResearch: vi.fn().mockResolvedValue([]) };
+});
 
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -80,5 +84,29 @@ describe("InstitutionsPage", () => {
     );
     await waitFor(() => screen.getByText(/0 institution/i));
     expect(listInstitutions).toHaveBeenCalledTimes(1);
+  });
+
+  it("flips the sort direction from the toolbar button", async () => {
+    renderPage();
+    await waitFor(() => expect(listInstitutions).toHaveBeenCalledTimes(1));
+    const btn = screen.getByRole("button", { name: "Sort ascending" });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(btn);
+    await waitFor(() => expect(listInstitutions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sortBy: "worksCount", sortDir: "asc" }),
+    ));
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("selects rows and offers adding them to a research", async () => {
+    vi.mocked(listInstitutions).mockResolvedValue({
+      items: [{ id: "I1", name: "Oxford", countryCode: "GB", workCount: 3, authorCount: 2, citationCount: 9 }],
+      total: 1, limit: 50, offset: 0,
+    } as Awaited<ReturnType<typeof listInstitutions>>);
+    renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select Oxford" }));
+    expect(screen.getByText("1 institution selected")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select all institutions on this page" })).toBeChecked();
+    expect(screen.getByRole("button", { name: /Add 1 to research/ })).toBeInTheDocument();
   });
 });

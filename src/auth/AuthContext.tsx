@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type PropsWithChildren } from "react";
 import * as authApi from "../api/auth";
-import type { AuthUser, Credentials } from "../api/auth";
+import type { AuthUser, Credentials, RegisterInput } from "../api/auth";
 import { AuthContext } from "./auth-context";
 import { SESSION_EXPIRED_EVENT } from "./afterLoginPath";
 
@@ -29,7 +29,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   // No session yet: the account is usable once its email link is opened (verifyEmail below).
-  const register = useCallback((credentials: Credentials) => authApi.register(credentials), []);
+  const register = useCallback((input: RegisterInput) => authApi.register(input), []);
 
   const verifyEmail = useCallback(async (token: string) => {
     const verifiedUser = await authApi.verifyEmail(token);

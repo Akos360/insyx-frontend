@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useAfterLoginPath } from "../../auth/afterLoginPath";
 import { useAuth } from "../../auth/useAuth";
 import { useTheme } from "../../theme/useTheme";
+import { apiErrorMessage } from "../../api/errorMessage";
 import "./google-sign-in-button.css";
 
 // Google Identity Services has no npm types package.
@@ -66,13 +67,6 @@ export function isGoogleSignInAvailable(): boolean {
   );
 }
 
-function errorMessage(err: unknown): string {
-  // NestJS error shape: { message: string | string[] }.
-  const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
-  if (Array.isArray(message)) return message.join(" ");
-  return message ?? "Google sign-in failed. Please try again.";
-}
-
 type GoogleSignInButtonProps = {
   onError?: (message: string) => void;
 };
@@ -98,7 +92,7 @@ export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps)
           callback: (response) => {
             loginWithGoogle(response.credential)
               .then(() => navigate(afterLogin, { replace: true }))
-              .catch((err) => onError?.(errorMessage(err)));
+              .catch((err) => onError?.(apiErrorMessage(err, "Google sign-in failed. Please try again.")));
           },
         });
         window.google.accounts.id.renderButton(buttonRef.current, {

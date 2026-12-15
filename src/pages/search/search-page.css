@@ -481,3 +481,8 @@
 .searchTrSelected {
   background: var(--accent-soft);
 }
+
+.searchSortDirBtn {
+  width: 40px;
+  padding: 0;
+}

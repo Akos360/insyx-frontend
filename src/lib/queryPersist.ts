@@ -4,6 +4,8 @@ import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persi
 import { get as idbGet, set as idbSet, del as idbDel } from "idb-keyval";
 
 const DEFAULT_STALE_TIME = 2 * 60 * 1000;
+// Corpus-wide data changes only on re-import, and the backend keeps the default answers warm.
+export const STATS_STALE_TIME = 60 * 60 * 1000;
 const PERSISTED_CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 // List tables: up to 1,000 rows per page and a key per filter/sort/page combo would bloat IndexedDB.

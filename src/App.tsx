@@ -5,6 +5,7 @@ import { ThemeProvider } from "./theme/ThemeContext";
 import { AuthProvider } from "./auth/AuthContext";
 import RequireAuth from "./components/auth/RequireAuth";
 import ErrorBoundary from "./components/common/ErrorBoundary";
+import { ToastProvider } from "./components/common/ToastProvider";
 
 // One chunk per page, so the first load skips ECharts/MapLibre for pages never visited.
 // Pages inside AppShell suspend into its own <Suspense>; the one below only covers pages outside it.
@@ -34,6 +35,7 @@ export default function App() {
     <ErrorBoundary>
       <ThemeProvider>
         <AuthProvider>
+          <ToastProvider>
           <BrowserRouter>
             <Suspense fallback={null}>
               <Routes>
@@ -64,6 +66,7 @@ export default function App() {
               </Routes>
             </Suspense>
           </BrowserRouter>
+          </ToastProvider>
         </AuthProvider>
       </ThemeProvider>
     </ErrorBoundary>

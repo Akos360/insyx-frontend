@@ -94,7 +94,8 @@
 
 .graphGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a plain 1fr never shrinks below the chart canvas, so charts stayed wide after the sidebar reopened. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -173,7 +174,7 @@
 /* @container tracks .appShellContent's width, not the window (see app-shell.css). */
 @container (max-width: 1024px) {
   .graphGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .graphPanel {

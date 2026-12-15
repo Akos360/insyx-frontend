@@ -6,7 +6,7 @@ import { BsArrowsAngleExpand, BsSearch } from 'react-icons/bs';
 import ChartStatus from '../../components/charts/ChartStatus';
 import ChartSelectionToast from '../../components/common/ChartSelectionToast';
 import { useTheme } from '../../theme/useTheme';
-import { CHART_LIST } from '../../charts/chartList';
+import { CHART_LIST, chartAriaLabel } from '../../charts/chartList';
 import {
   buildChartOption, makeThemeColors, type ChartStatsData,
 } from '../../charts/buildChartOption';
@@ -68,11 +68,12 @@ export default function GraphPage() {
   // Charts with a legend under the plot need the extra height.
   const tallChartIds = new Set(['topic-trends', 'type-period']);
   // Others aren't click-selectable: publication type, topic and journal aren't /search filters.
-  const clickableChartIds = new Set(['papers-by-field', 'papers-by-year', 'citations-by-year', 'year-vs-citations']);
+  const clickableChartIds = new Set(['papers-by-year', 'citations-by-year', 'year-vs-citations']);
   const panels = CHART_LIST.map((c) => ({
     key: c.id,
     chartId: c.id,
     title: c.title,
+    ariaLabel: chartAriaLabel(c),
     note: c.note,
     option: optionById[c.id],
     tall: tallChartIds.has(c.id),
@@ -165,7 +166,7 @@ export default function GraphPage() {
         {visiblePanels.length === 0 && (
           <div className="graphEmptyState">No charts match “{query}”.</div>
         )}
-        {visiblePanels.map(({ key, chartId, title, note, option, tall }) => (
+        {visiblePanels.map(({ key, chartId, title, ariaLabel, note, option, tall }) => (
           <div key={key} className={`graphPanel${tall ? ' graphPanel--tall' : ''}`}>
             <div className="graphPanelHeader">
               <span>{title}</span>
@@ -180,6 +181,8 @@ export default function GraphPage() {
                   option={option}
                   style={s}
                   notMerge
+                  role="img"
+                  aria-label={ariaLabel}
                   onEvents={clickableChartIds.has(chartId) ? {
                     click: (p: EChartsClickParams) => selectFromChart(chartId, p, data),
                   } : undefined}

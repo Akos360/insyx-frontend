@@ -12,6 +12,7 @@ export interface GlobeView {
   showInstitutions: boolean;
   // Optional so older saved views stay valid.
   showArcs?: boolean;
+  showCountries?: boolean;
 }
 
 function defaultView(compact: boolean): GlobeView {

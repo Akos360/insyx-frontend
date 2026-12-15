@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 import "./not-found-page.css";
 
 export default function NotFoundPage() {
+  useDocumentTitle("Page not found");
   return (
     <main className="notFoundPage">
       <p className="notFoundCode">404</p>

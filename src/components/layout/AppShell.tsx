@@ -2,12 +2,15 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Outlet } from "react-router-dom";
 import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
+import { useIdlePrefetch } from "../../lib/useIdlePrefetch";
+import { PageLoading } from "../common/PageState";
 import "./app-shell.css";
 
 export default function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
+  useIdlePrefetch();
 
   useEffect(() => {
     if (!mobileNavOpen) return;
@@ -30,13 +33,7 @@ export default function AppShell() {
       <div className="appShellBody">
         <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={closeMobileNav} />
         <div className="appShellContent">
-          <Suspense
-            fallback={
-              <div className="uiProgress" role="status" aria-label="Loading page">
-                <div className="uiProgressBar" />
-              </div>
-            }
-          >
+          <Suspense fallback={<PageLoading />}>
             <Outlet />
           </Suspense>
         </div>

@@ -1,14 +1,19 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { LuArrowLeft } from "react-icons/lu";
 
 type BackLinkProps = {
-  // Omit to go back in browser history instead (e.g. a paper opened from search).
+  // Fixed destination. Omit to go back in browser history (e.g. a paper opened from search).
   to?: string;
+  // With `to` omitted: where to go when the page was opened directly, with no in-app history.
+  fallback?: string;
   label: string;
 };
 
-export default function BackLink({ to, label }: BackLinkProps) {
+export default function BackLink({ to, fallback, label }: BackLinkProps) {
   const navigate = useNavigate();
+  // "default" is the key of the first entry the app loaded on, so there is nothing in-app to go back to.
+  const { key } = useLocation();
+  const target = to ?? (key === "default" ? fallback : undefined);
 
   const content = (
     <>
@@ -17,9 +22,9 @@ export default function BackLink({ to, label }: BackLinkProps) {
     </>
   );
 
-  if (to) {
+  if (target) {
     return (
-      <Link to={to} className="uiBackLink">
+      <Link to={target} className="uiBackLink">
         {content}
       </Link>
     );

@@ -7,6 +7,8 @@ export interface ThemeColors {
   colors: string[];
   // Categorical hues in a fixed, palette-validated order. series[0] is the single-series color.
   series: string[];
+  // Single-hue sequential ramp [low, high] for magnitude; low still visible on the surface.
+  sequential: [string, string];
 }
 
 export interface YearStat {
@@ -14,12 +16,6 @@ export interface YearStat {
   paper_count: number;
   avg_citations: number;
   total_citations: number;
-}
-
-export interface FieldStat {
-  field: string;
-  paper_count: number;
-  avg_citations: number;
 }
 
 export interface TypeStat {
@@ -93,7 +89,6 @@ export interface EmergingTopicStat {
 
 export interface ChartStatsData {
   byYear: YearStat[];
-  byField: FieldStat[];
   byType: TypeStat[];
   byCountry: CountryStat[];
   scatter: ScatterPoint[];
@@ -209,10 +204,6 @@ function categoryPaperCountBar(rows: { label: string; paper_count: number }[], c
   );
 }
 
-function papersByField(byField: FieldStat[], ct: ThemeColors): object {
-  return categoryPaperCountBar(byField.map((f) => ({ label: f.field, paper_count: f.paper_count })), 'Field', ct);
-}
-
 // Field has a single value in this corpus, so type is the informative category for now.
 function papersByType(byType: TypeStat[], ct: ThemeColors): object {
   return categoryPaperCountBar(byType.map((t) => ({ label: t.type, paper_count: t.paper_count })), 'Type', ct);
@@ -234,7 +225,7 @@ function papersByYear(byYear: YearStat[], ct: ThemeColors): object {
       barMaxWidth: 32,
       ...incompleteYearsArea(sorted.map((r) => r.publication_year), ct),
     }],
-    tooltip: { trigger: 'axis' },
+    tooltip: { trigger: 'axis', valueFormatter: (v: number) => `${Number(v).toLocaleString()} papers` },
   };
 }
 
@@ -266,7 +257,8 @@ function citationsByYear(byYear: YearStat[], ct: ThemeColors): object {
         },
       },
     }],
-    tooltip: { trigger: 'axis' },
+    // Full number with separators, like the other tooltips; the axis abbreviates with K.
+    tooltip: { trigger: 'axis', valueFormatter: (v: number) => `${Number(v).toLocaleString()} citations` },
   };
 }
 
@@ -490,26 +482,22 @@ function typePeriod(rows: TypePeriodStat[], periodLabels: string[], ct: ThemeCol
   };
 }
 
-// Only ~6% of works carry APC data. Mostly open vs closed is a second, legend-labeled
-// series rather than an unexplained color.
+// Only ~6% of works carry APC data. Open-access share shades each bar on a one-hue ramp,
+// explained by the visualMap bar, instead of a hard open/closed cutoff.
 function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
   const sorted = [...rows].sort((a, b) => b.avg_apc - a.avg_apc);
   const ax = axisBase(ct);
   const ns = nameStyle(ct);
   const gutter = labelGutter(sorted.map((r) => r.source_name));
-  const isOpen = (r: ApcStat) => Number(r.oa_pct) >= 50;
-  const series = (name: string, color: string, keep: (r: ApcStat) => boolean) => ({
-    type: 'bar',
-    name,
-    stack: 'apc',
-    data: sorted.map((r) => (keep(r) ? Math.round(r.avg_apc) : null)),
-    itemStyle: { color, borderRadius: [0, 4, 4, 0] },
-    barMaxWidth: 22,
-  });
   return {
     backgroundColor: 'transparent',
     grid: { left: gutter, right: 32, top: 40, bottom: 44 },
-    legend: { top: 4, textStyle: { color: ct.muted }, itemHeight: 10, itemWidth: 14 },
+    visualMap: {
+      type: 'continuous', dimension: 2, min: 0, max: 100, calculable: false,
+      orient: 'horizontal', top: 4, right: 32, itemWidth: 10, itemHeight: 90,
+      text: ['100% open access', '0%'], textStyle: { color: ct.muted },
+      inRange: { color: ct.sequential },
+    },
     xAxis: {
       type: 'value', name: 'Avg. APC (USD)', nameLocation: 'middle', nameGap: 28, ...ax, ...ns,
       axisLabel: { color: ct.muted, formatter: K },
@@ -520,10 +508,13 @@ function apcByPublisher(rows: ApcStat[], ct: ThemeColors): object {
       axisLabel: { ...ax.axisLabel, width: gutter - 14, overflow: 'truncate', interval: 0 },
       splitLine: { show: false },
     },
-    series: [
-      series('Mostly open access (≥ 50%)', ct.series[0], isOpen),
-      series('Mostly closed', ct.series[1], (r) => !isOpen(r)),
-    ],
+    series: [{
+      type: 'bar',
+      encode: { x: 0, y: 1 },
+      data: sorted.map((r) => [Math.round(r.avg_apc), r.source_name, Number(r.oa_pct)]),
+      itemStyle: { borderRadius: [0, 4, 4, 0] },
+      barMaxWidth: 22,
+    }],
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
@@ -641,7 +632,6 @@ export function buildChartOption(
   periodLabels: string[] = DEFAULT_PERIODS.map(formatPeriodLabel),
 ): object {
   switch (chartId) {
-    case 'papers-by-field':   return papersByField(data.byField, ct);
     case 'papers-by-type':    return papersByType(data.byType, ct);
     case 'papers-by-year':    return papersByYear(data.byYear, ct);
     case 'citations-by-year': return citationsByYear(data.byYear, ct);
@@ -656,7 +646,8 @@ export function buildChartOption(
     case 'oa-share-by-year':  return oaShareByYear(data.oaByYear, ct);
     case 'topic-trends':      return topicTrends(data.topicTrends, ct);
     case 'emerging-topics':   return emergingTopics(data.emergingTopics, ct);
-    default:                  return papersByField(data.byField, ct);
+    // Same fallback as SingleChartPage's CHART_LIST[0].
+    default:                  return topicTrends(data.topicTrends, ct);
   }
 }
 
@@ -673,6 +664,8 @@ export function makeThemeColors(isDark: boolean): ThemeColors {
     series: isDark
       ? ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
       : ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'],
+    // Blue ramp of series[0]; on dark the high end is the lighter step.
+    sequential: isDark ? ['#1757ac', '#cce3fd'] : ['#84b9f3', '#0e3d7e'],
   };
 }
 

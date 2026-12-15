@@ -48,3 +48,9 @@ export function sortPriority<K extends string>(sorts: SortSpec<K>[], key: K): nu
   const idx = sorts.findIndex((s) => s.key === key);
   return idx === -1 ? 0 : idx + 1;
 }
+
+// Sort-direction button: flips only the primary column, keeping any extra sort columns.
+export function flipPrimaryDir<K extends string>(sorts: SortSpec<K>[]): SortSpec<K>[] {
+  const [first, ...rest] = sorts;
+  return [{ key: first.key, dir: first.dir === 'desc' ? 'asc' : 'desc' }, ...rest];
+}

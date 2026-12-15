@@ -14,7 +14,7 @@ function Consumer() {
       <span data-testid="loading">{String(loading)}</span>
       <span data-testid="user">{user ? user.email : "none"}</span>
       <button onClick={() => login({ email: "a@b.com", password: "pw" })}>login</button>
-      <button onClick={() => register({ email: "a@b.com", password: "pw" })}>register</button>
+      <button onClick={() => register({ email: "a@b.com", password: "pw", name: "Ada" })}>register</button>
       <button onClick={() => logout()}>logout</button>
       <button onClick={() => loginWithGoogle("a-google-id-token")}>google</button>
       <button onClick={() => resetPassword("a-reset-token", "new-password")}>reset</button>
@@ -85,7 +85,9 @@ describe("AuthContext", () => {
     await waitFor(() => expect(screen.getByTestId("loading")).toHaveTextContent("false"));
 
     await user.click(screen.getByText("register"));
-    await waitFor(() => expect(authApi.register).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(authApi.register).toHaveBeenCalledWith({ email: "a@b.com", password: "pw", name: "Ada" }),
+    );
     expect(screen.getByTestId("user")).toHaveTextContent("none");
   });
 

@@ -1,18 +1,16 @@
 import ReactECharts from 'echarts-for-react';
 import { useMemo, useState } from 'react';
 import { BsChevronLeft, BsChevronRight } from 'react-icons/bs';
-import { CHART_LIST } from '../../charts/chartList';
+import { CHART_LIST, chartAriaLabel } from '../../charts/chartList';
 import { buildChartOption, makeThemeColors } from '../../charts/buildChartOption';
 import { useWorksStats, CHART_SERIES } from '../../charts/useWorksStats';
 import { useTheme } from '../../theme/useTheme';
 import ChartStatus from './ChartStatus';
 
-const STALE = 5 * 60 * 1000;
-
 export default function GraphPreview() {
   const { theme } = useTheme();
   const [idx, setIdx] = useState(0);
-  const { data, queries } = useWorksStats({ staleTime: STALE });
+  const { data, queries } = useWorksStats();
   const series = CHART_SERIES[CHART_LIST[idx].id];
 
   const options = useMemo(() => {
@@ -51,6 +49,8 @@ export default function GraphPreview() {
             option={options[idx]}
             notMerge
             style={{ width: '100%', height: '100%' }}
+            role="img"
+            aria-label={chartAriaLabel(CHART_LIST[idx])}
           />
         </ChartStatus>
       </div>

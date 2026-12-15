@@ -22,10 +22,13 @@ export type Credentials = {
   website?: string;
 };
 
+// Name is optional; the backend trims it and caps it at 100 characters.
+export type RegisterInput = Credentials & { name?: string };
+
 export type RegisterResult = { verificationRequired: true; email: string };
 
 // The backend emails a verification link and starts no session yet.
-export async function register(credentials: Credentials): Promise<RegisterResult> {
+export async function register(credentials: RegisterInput): Promise<RegisterResult> {
   const { data } = await api.post<RegisterResult>("/auth/register", credentials);
   return data;
 }

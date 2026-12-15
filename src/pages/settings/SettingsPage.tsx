@@ -1,6 +1,7 @@
 import { LuMonitor, LuMoon, LuSun } from "react-icons/lu";
 import { useTheme } from "../../theme/useTheme";
 import type { ThemePreference } from "../../theme/theme-context";
+import { useToast } from "../../components/common/useToast";
 import "./settings.css";
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: typeof LuSun }> = [
@@ -11,6 +12,13 @@ const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; icon: typeof
 
 export default function SettingsPage() {
   const { themePreference, setThemePreference } = useTheme();
+  const toast = useToast();
+
+  function choose(option: (typeof THEME_OPTIONS)[number]) {
+    if (option.value === themePreference) return;
+    setThemePreference(option.value);
+    toast.show(`Theme set to ${option.label}.`);
+  }
 
   return (
     <main className="settingsPage">
@@ -35,7 +43,7 @@ export default function SettingsPage() {
                 role="radio"
                 aria-checked={themePreference === option.value}
                 className={"uiSegBtn" + (themePreference === option.value ? " uiSegOn" : "")}
-                onClick={() => setThemePreference(option.value)}
+                onClick={() => choose(option)}
               >
                 <option.icon aria-hidden="true" />
                 <span>{option.label}</span>

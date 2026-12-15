@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { LuKeyRound, LuLogOut, LuTriangleAlert, LuUser } from "react-icons/lu";
 import PasswordInput from "../../components/common/PasswordInput";
 import { useAuth } from "../../auth/useAuth";
+import { apiErrorMessage } from "../../api/errorMessage";
+import { useToast } from "../../components/common/useToast";
 import "./account.css";
 
 function initialsFor(name: string | null, email: string): string {
@@ -13,15 +15,10 @@ function initialsFor(name: string | null, email: string): string {
   return email[0]?.toUpperCase() ?? "?";
 }
 
-function extractErrorMessage(err: unknown): string {
-  const message = (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message;
-  if (Array.isArray(message)) return message.join(" ");
-  return message ?? "Something went wrong. Please try again.";
-}
-
 export default function AccountPage() {
   const navigate = useNavigate();
   const { user, logout, logoutAll, deleteAccount, updateProfile } = useAuth();
+  const toast = useToast();
   const [dangerError, setDangerError] = useState<string | null>(null);
   const [dangerBusy, setDangerBusy] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -32,25 +29,22 @@ export default function AccountPage() {
   const [affiliation, setAffiliation] = useState(user?.affiliation ?? "");
   const [detailsSubmitting, setDetailsSubmitting] = useState(false);
   const [detailsError, setDetailsError] = useState<string | null>(null);
-  const [detailsSuccess, setDetailsSuccess] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   async function handleDetailsSubmit(event: React.FormEvent) {
     event.preventDefault();
     setDetailsError(null);
-    setDetailsSuccess(null);
     setDetailsSubmitting(true);
     try {
       await updateProfile({ name, email, affiliation });
-      setDetailsSuccess("Changes saved.");
+      toast.show("Changes saved.");
     } catch (err) {
-      setDetailsError(extractErrorMessage(err));
+      setDetailsError(apiErrorMessage(err));
     } finally {
       setDetailsSubmitting(false);
     }
@@ -59,7 +53,6 @@ export default function AccountPage() {
   async function handlePasswordSubmit(event: React.FormEvent) {
     event.preventDefault();
     setPasswordError(null);
-    setPasswordSuccess(null);
 
     if (newPassword !== confirmNewPassword) {
       setPasswordError("New passwords don't match.");
@@ -72,9 +65,9 @@ export default function AccountPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmNewPassword("");
-      setPasswordSuccess("Password changed.");
+      toast.show("Password changed.");
     } catch (err) {
-      setPasswordError(extractErrorMessage(err));
+      setPasswordError(apiErrorMessage(err));
     } finally {
       setPasswordSubmitting(false);
     }
@@ -93,7 +86,7 @@ export default function AccountPage() {
       await action();
       navigate("/", { replace: true });
     } catch (err) {
-      setDangerError(extractErrorMessage(err));
+      setDangerError(apiErrorMessage(err));
       setDangerBusy(false);
     }
   }
@@ -156,7 +149,6 @@ export default function AccountPage() {
           </div>
 
           {detailsError ? <p className="accountError" role="alert">{detailsError}</p> : null}
-          {detailsSuccess ? <p className="accountSuccess" role="status">{detailsSuccess}</p> : null}
 
           <div className="accountFormFooter">
             <button type="submit" className="uiBtn uiBtnPrimary" disabled={detailsSubmitting}>
@@ -204,7 +196,6 @@ export default function AccountPage() {
           </div>
 
           {passwordError ? <p className="accountError" role="alert">{passwordError}</p> : null}
-          {passwordSuccess ? <p className="accountSuccess" role="status">{passwordSuccess}</p> : null}
 
           <div className="accountFormFooter">
             <button type="submit" className="uiBtn uiBtnPrimary" disabled={passwordSubmitting || !newPassword}>

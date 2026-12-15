@@ -1,5 +1,5 @@
 import { api } from "./client";
-import type { YearStat, FieldStat, TypeStat, CountryStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat, TopicYearStat, EmergingTopicStat } from "../charts/buildChartOption";
+import type { YearStat, TypeStat, CountryStat, ScatterPoint, OaYearStat, TypePeriodStat, ApcStat, ApcCitationStat, TopicYearStat, EmergingTopicStat } from "../charts/buildChartOption";
 
 export type Work = {
   id: string;
@@ -223,8 +223,8 @@ export interface InstitutionProperties {
   authorCount: number;
   citationCount: number;
   citationsPerWork: number;
-  // 0–1, relative to the top institution in the current result.
-  score: number;
+  // 0 = biggest; the globe shows more of the ranking as you zoom in.
+  rank: number;
   countryCode: string;
 }
 
@@ -250,18 +250,9 @@ export interface InstitutionFeatureCollection {
   features: InstitutionFeature[];
 }
 
-export interface InstitutionMapParams {
-  zoom: number;
-  minLng: number;
-  minLat: number;
-  maxLng: number;
-  maxLat: number;
-}
-
-export async function getInstitutionsMap(
-  params: InstitutionMapParams,
-): Promise<InstitutionFeatureCollection> {
-  const res = await api.get<InstitutionFeatureCollection>("/works/institutions/map", { params });
+// Every located institution, ranked.
+export async function getInstitutionsMap(): Promise<InstitutionFeatureCollection> {
+  const res = await api.get<InstitutionFeatureCollection>("/works/institutions/map");
   return res.data;
 }
 
@@ -360,6 +351,7 @@ export type InstitutionDetail = {
   longitude: number | null;
   workCount: number;
   citationCount: number;
+  authorCount: number;
 };
 
 export async function getInstitution(id: string): Promise<InstitutionDetail | null> {
@@ -408,11 +400,6 @@ export const SCHOLARLY_HINT = "Only papers (articles, preprints, books, theses, 
 
 export async function getStatsByYear(filters: ChartFilters = {}): Promise<YearStat[]> {
   const res = await api.get<YearStat[]>("/works/stats/by-year", { params: filters });
-  return res.data;
-}
-
-export async function getStatsByField(filters: ChartFilters = {}): Promise<FieldStat[]> {
-  const res = await api.get<FieldStat[]>("/works/stats/by-field", { params: filters });
   return res.data;
 }
 

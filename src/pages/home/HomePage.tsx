@@ -4,8 +4,11 @@ import GoogleSignInButton, { isGoogleSignInAvailable } from "../../components/au
 import { useAuth } from "../../auth/useAuth";
 import { useAfterLoginPath } from "../../auth/afterLoginPath";
 import { EMAIL_NOT_VERIFIED, resendVerification } from "../../api/auth";
+import { apiErrorCode, apiErrorMessage } from "../../api/errorMessage";
 import AuthLayout from "./AuthLayout";
 import PasswordInput from "../../components/common/PasswordInput";
+import HoneypotField from "../../components/auth/HoneypotField";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -13,7 +16,9 @@ export default function HomePage() {
   const afterLogin = useAfterLoginPath();
   const [mode, setMode] = useState<"login" | "register">("login");
   const isRegister = mode === "register";
+  useDocumentTitle(isRegister ? "Register" : "Login");
 
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -48,7 +53,7 @@ export default function HomePage() {
     try {
       const credentials = { email, password, website };
       if (isRegister) {
-        const result = await register(credentials);
+        const result = await register({ ...credentials, name: name.trim() || undefined });
         setMode("login");
         setPassword("");
         setConfirmPassword("");
@@ -58,10 +63,8 @@ export default function HomePage() {
       await login(credentials);
       navigate(afterLogin, { replace: true });
     } catch (err) {
-      const data = (err as { response?: { data?: { message?: string | string[]; code?: string } } })?.response?.data;
-      if (data?.code === EMAIL_NOT_VERIFIED) setUnverifiedEmail(email);
-      const message = data?.message ?? "Something went wrong. Please try again.";
-      setError(Array.isArray(message) ? message.join(" ") : message);
+      if (apiErrorCode(err) === EMAIL_NOT_VERIFIED) setUnverifiedEmail(email);
+      setError(apiErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -78,6 +81,21 @@ export default function HomePage() {
           </h2>
 
           <form className="homeForm" onSubmit={handleSubmit}>
+            {isRegister ? (
+              <label className="homeField">
+                <span className="homeFieldLabel">Name (optional)</span>
+                <input
+                  type="text"
+                  name="name"
+                  autoComplete="name"
+                  className="homeInput"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  maxLength={100}
+                />
+              </label>
+            ) : null}
+
             <label className="homeField">
               <span className="homeFieldLabel">Email</span>
               <input
@@ -123,17 +141,7 @@ export default function HomePage() {
               </label>
             ) : null}
 
-            <label className="homeHoneypot" aria-hidden="true">
-              Website
-              <input
-                type="text"
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-                value={website}
-                onChange={(e) => setWebsite(e.target.value)}
-              />
-            </label>
+            <HoneypotField value={website} onChange={setWebsite} />
 
             {error ? <p className="homeError" role="alert">{error}</p> : null}
             {unverifiedEmail ? (

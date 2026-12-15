@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { toggleSort, encodeSorts, decodeSorts, sortPriority, type SortSpec } from './multiSort';
+import { toggleSort, encodeSorts, decodeSorts, sortPriority, flipPrimaryDir, type SortSpec } from './multiSort';
 
 type Key = 'a' | 'b' | 'c';
 
@@ -86,5 +86,13 @@ describe('sortPriority', () => {
   it('returns 0 for an inactive key', () => {
     const sorts: SortSpec<Key>[] = [{ key: 'a', dir: 'desc' }];
     expect(sortPriority(sorts, 'c')).toBe(0);
+  });
+});
+
+describe('flipPrimaryDir', () => {
+  it('flips only the primary column', () => {
+    const sorts: SortSpec<Key>[] = [{ key: 'a', dir: 'desc' }, { key: 'b', dir: 'desc' }];
+    expect(flipPrimaryDir(sorts)).toEqual([{ key: 'a', dir: 'asc' }, { key: 'b', dir: 'desc' }]);
+    expect(flipPrimaryDir(flipPrimaryDir(sorts))).toEqual(sorts);
   });
 });

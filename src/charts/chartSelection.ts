@@ -30,20 +30,6 @@ export function interpretChartClick(
   if (params.componentType && params.componentType !== "series") return null;
 
   switch (chartId) {
-    case "papers-by-field": {
-      const field = params.name;
-      // The folded "Other (n)" bar is several fields, not one to filter by.
-      if (!field || !data.byField.some((f) => f.field === field)) return null;
-      const stat = data.byField.find((f) => f.field === field);
-      return {
-        kind: "category",
-        chartId,
-        label: `Field: ${field}`,
-        count: stat?.paper_count,
-        searchParams: { field },
-      };
-    }
-
     case "papers-by-year":
     case "citations-by-year": {
       const year = params.name;

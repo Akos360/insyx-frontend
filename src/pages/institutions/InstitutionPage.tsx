@@ -5,6 +5,8 @@ import { BsBoxArrowUpRight } from 'react-icons/bs';
 import BackLink from '../../components/common/BackLink';
 import AddToResearchButton from '../../components/research/AddToResearchButton';
 import ErrorState from '../../components/common/ErrorState';
+import { DetailUnavailable } from '../../components/common/PageState';
+import { useDocumentTitle } from '../../lib/useDocumentTitle';
 import { AuthorRowSkeleton, WorkRowSkeleton } from '../../components/common/Skeletons';
 import {
   getInstitution,
@@ -76,6 +78,7 @@ export default function InstitutionPage() {
     queryFn: () => getInstitution(institutionId),
     enabled: !!institutionId,
   });
+  useDocumentTitle(institution?.name ?? 'Institution');
 
   const works = useInstitutionList(institutionId, 'works', getInstitutionWorks);
   const authors = useInstitutionList(institutionId, 'authors', getInstitutionAuthors);
@@ -83,7 +86,7 @@ export default function InstitutionPage() {
 
   if (isPending) return (
     <div className="authorPage">
-      <BackLink to="/institutions" label="All Institutions" />
+      <BackLink fallback="/institutions" label="Back" />
       <div className="authorHeader">
         <div className="authorHeaderMain">
           <span className="uiSkel" style={{ width: 40, height: 40, borderRadius: '50%' }} />
@@ -117,17 +120,10 @@ export default function InstitutionPage() {
       </div>
     </div>
   );
-  // Unknown ids return an empty success; only that is "not found", a failed request may be for an institution that exists.
   if (!institution) return (
     <div className="authorPage">
-      {isError ? (
-        <>
-          <BackLink to="/institutions" label="All Institutions" />
-          <ErrorState message="Couldn't load this institution." onRetry={refetch} retrying={isFetching} />
-        </>
-      ) : (
-        <div className="authorStatus">Institution not found. <Link to="/institutions">Back to institutions</Link></div>
-      )}
+      <BackLink fallback="/institutions" label="Back" />
+      <DetailUnavailable noun="institution" isError={isError} onRetry={refetch} retrying={isFetching} />
     </div>
   );
 
@@ -135,7 +131,7 @@ export default function InstitutionPage() {
 
   return (
     <div className="authorPage">
-      <BackLink to="/institutions" label="All Institutions" />
+      <BackLink fallback="/institutions" label="Back" />
 
       <div className="authorHeader">
         <div className="authorHeaderMain">
@@ -175,8 +171,8 @@ export default function InstitutionPage() {
           <span className="authorStatLabel">Total citations</span>
         </div>
         <div className="authorStat">
-          <span className="authorStatValue">{authorsTotal}</span>
-          <span className="authorStatLabel">{authorsTotal === 1 ? 'Author' : 'Authors'}</span>
+          <span className="authorStatValue">{institution.authorCount.toLocaleString()}</span>
+          <span className="authorStatLabel">{institution.authorCount === 1 ? 'Author' : 'Authors'}</span>
         </div>
         {institution.ror && (
           <div className="authorStat">

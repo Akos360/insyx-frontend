@@ -87,9 +87,13 @@
 .globeResetBtn              { top: 178px; }
 .globeScreenshotBtn         { top: 222px; }
 .globeFullscreenBtn         { top: 266px; }
-.globeInstitutionsToggleBtn { top: 310px; }
-.globeArcsToggleBtn         { top: 354px; }
-.globeArcsToggleBtnOn       { color: var(--accent-text); background: var(--accent-soft); }
+/* Layer toggles stack up from the bottom-right corner, clear of the panel toggle;
+   a new one goes on top at the next 44px step. */
+.globeInstitutionsToggleBtn { bottom: 10px; }
+.globeCountriesToggleBtn    { bottom: 54px; }
+.globeArcsToggleBtn         { bottom: 98px; }
+.globeArcsToggleBtnOn,
+.globeToggleBtnOn           { color: var(--accent-text); background: var(--accent-soft); }
 
 /* Compact: push MapLibre's ctrl group below the 25px expand button in the card corner. */
 .mapGlobeWrapperCompact .maplibregl-ctrl-top-right {
@@ -98,7 +102,6 @@
 /* Same 10(margin)+104(group)+10(gap) math as above, offset by the container's top:30. */
 .mapGlobeWrapperCompact .globeProjectionToggle      { top: 154px; }
 .mapGlobeWrapperCompact .globeResetBtn              { top: 198px; }
-.mapGlobeWrapperCompact .globeInstitutionsToggleBtn { top: 242px; }
 
 /* Shift the controls left of the open GlobePanel. MapLibre's container adds a 10px
    margin, so it needs 10px less `right` than .globeBtn to line up. */
@@ -233,4 +236,72 @@
   padding-top: 6px;
   border-top: 1px solid var(--app-border);
   font-size: 0.68rem;
+}
+
+.globeLegendSelect {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.globeLegendSelect select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--app-text);
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+/* Hover tooltip for institutions and arcs. */
+.globePopup .maplibregl-popup-content {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--app-surface);
+  color: var(--app-text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
+}
+
+.globePopup .maplibregl-popup-tip {
+  display: none;
+}
+
+.globePopupTitle {
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.globePopupDetail {
+  font-size: 0.72rem;
+  color: var(--app-text-muted);
+}
+
+/* Pulsing ring under the clicked institution. */
+/* The ring animates on ::after: MapLibre positions the marker element itself with a transform. */
+.globePulse {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
+.globePulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  animation: globePulse 1.6s ease-out infinite;
+}
+
+@keyframes globePulse {
+  0%   { transform: scale(0.6); opacity: 1; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globePulse::after { animation: none; }
 }

@@ -1,17 +1,17 @@
 import { useMemo } from 'react';
 import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
-  getStatsByYear, getStatsByField, getStatsByType, getStatsByCountry, getStatsScatter, getStatsOaByYear,
+  getStatsByYear, getStatsByType, getStatsByCountry, getStatsScatter, getStatsOaByYear,
   getStatsTypePeriod, getStatsApc, getStatsApcCitations, getStatsTopicTrends, getStatsEmergingTopics, type ChartFilters,
 } from '../api/works';
 import { getResearchStats } from '../api/research';
 import type { ChartStatsData } from './buildChartOption';
+import { STATS_STALE_TIME } from '../lib/queryPersist';
 
 export type StatsSeries = keyof ChartStatsData;
 
 // Which series each chart reads. Mirrors buildChartOption's switch.
 export const CHART_SERIES: Record<string, StatsSeries> = {
-  'papers-by-field':   'byField',
   'papers-by-type':    'byType',
   'papers-by-year':    'byYear',
   'citations-by-year': 'byYear',
@@ -31,7 +31,6 @@ export const CHART_SERIES: Record<string, StatsSeries> = {
 // Key segments are shared with SingleChartPage, so the cache is too.
 export const SERIES_FETCH: { [S in StatsSeries]: { key: string; fetch: (filters: ChartFilters) => Promise<ChartStatsData[S]> } } = {
   byYear:     { key: 'by-year',     fetch: getStatsByYear },
-  byField:    { key: 'by-field',    fetch: getStatsByField },
   byType:     { key: 'by-type',     fetch: getStatsByType },
   byCountry:  { key: 'by-country',  fetch: getStatsByCountry },
   scatter:    { key: 'scatter',     fetch: (filters) => getStatsScatter(filters) },
@@ -44,8 +43,6 @@ export const SERIES_FETCH: { [S in StatsSeries]: { key: string; fetch: (filters:
 };
 
 export interface UseWorksStatsOptions {
-  // For previews: avoids a refetch on every mount.
-  staleTime?: number;
   // Applied to every series. Omitted = whole corpus.
   filters?: ChartFilters;
   // Compute every series over this research's paper pool instead.
@@ -62,15 +59,21 @@ export interface UseWorksStatsResult {
 
 const NO_FILTERS: ChartFilters = {};
 
-function useSeries<S extends StatsSeries>(series: S, filters: ChartFilters, staleTime?: number, researchId?: string) {
+// Corpus-wide query for one series; shared with SingleChartPage and the idle prefetch.
+export function statsQueryKey(series: StatsSeries, filters: ChartFilters) {
+  return ['stats', SERIES_FETCH[series].key, JSON.stringify(filters)];
+}
+
+function useSeries<S extends StatsSeries>(series: S, filters: ChartFilters, researchId?: string) {
   const { key, fetch } = SERIES_FETCH[series];
   return useQuery({
     // Research series get their own key, so they never mix with the corpus-wide cache.
     queryKey: researchId
       ? ['research', researchId, 'stats', key, JSON.stringify(filters)]
-      : ['stats', key, JSON.stringify(filters)],
+      : statsQueryKey(series, filters),
     queryFn: () => (researchId ? getResearchStats<ChartStatsData[S]>(researchId, key, filters) : fetch(filters)),
-    staleTime,
+    // A research pool can change, so only corpus-wide data stays fresh for long.
+    staleTime: researchId ? undefined : STATS_STALE_TIME,
     // Keep the old chart while a filter change loads instead of flashing the skeleton.
     placeholderData: keepPreviousData,
   });
@@ -78,23 +81,21 @@ function useSeries<S extends StatsSeries>(series: S, filters: ChartFilters, stal
 
 // Shared by GraphPage and GraphPreview, so React Query dedupes their requests.
 export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStatsResult {
-  const { staleTime, filters = NO_FILTERS, researchId } = options;
-  const byYear = useSeries('byYear', filters, staleTime, researchId);
-  const byField = useSeries('byField', filters, staleTime, researchId);
-  const byType = useSeries('byType', filters, staleTime, researchId);
-  const byCountry = useSeries('byCountry', filters, staleTime, researchId);
-  const scatter = useSeries('scatter', filters, staleTime, researchId);
-  const oaByYear = useSeries('oaByYear', filters, staleTime, researchId);
-  const typePeriod = useSeries('typePeriod', filters, staleTime, researchId);
-  const apc = useSeries('apc', filters, staleTime, researchId);
-  const apcCitations = useSeries('apcCitations', filters, staleTime, researchId);
-  const topicTrends = useSeries('topicTrends', filters, staleTime, researchId);
-  const emergingTopics = useSeries('emergingTopics', filters, staleTime, researchId);
+  const { filters = NO_FILTERS, researchId } = options;
+  const byYear = useSeries('byYear', filters, researchId);
+  const byType = useSeries('byType', filters, researchId);
+  const byCountry = useSeries('byCountry', filters, researchId);
+  const scatter = useSeries('scatter', filters, researchId);
+  const oaByYear = useSeries('oaByYear', filters, researchId);
+  const typePeriod = useSeries('typePeriod', filters, researchId);
+  const apc = useSeries('apc', filters, researchId);
+  const apcCitations = useSeries('apcCitations', filters, researchId);
+  const topicTrends = useSeries('topicTrends', filters, researchId);
+  const emergingTopics = useSeries('emergingTopics', filters, researchId);
 
   const data: ChartStatsData = useMemo(
     () => ({
       byYear: byYear.data ?? [],
-      byField: byField.data ?? [],
       byType: byType.data ?? [],
       byCountry: byCountry.data ?? [],
       scatter: scatter.data ?? [],
@@ -105,8 +106,8 @@ export function useWorksStats(options: UseWorksStatsOptions = {}): UseWorksStats
       topicTrends: topicTrends.data ?? [],
       emergingTopics: emergingTopics.data ?? [],
     }),
-    [byYear.data, byField.data, byType.data, byCountry.data, scatter.data, oaByYear.data, typePeriod.data, apc.data, apcCitations.data, topicTrends.data, emergingTopics.data],
+    [byYear.data, byType.data, byCountry.data, scatter.data, oaByYear.data, typePeriod.data, apc.data, apcCitations.data, topicTrends.data, emergingTopics.data],
   );
 
-  return { data, queries: { byYear, byField, byType, byCountry, scatter, oaByYear, typePeriod, apc, apcCitations, topicTrends, emergingTopics } };
+  return { data, queries: { byYear, byType, byCountry, scatter, oaByYear, typePeriod, apc, apcCitations, topicTrends, emergingTopics } };
 }

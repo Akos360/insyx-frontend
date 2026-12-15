@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
+import { apiErrorMessage } from "../../api/errorMessage";
 import AuthLayout from "./AuthLayout";
 import PasswordInput from "../../components/common/PasswordInput";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
 export default function ResetPasswordPage() {
+  useDocumentTitle("Reset password");
   const navigate = useNavigate();
   const { resetPassword } = useAuth();
   const [searchParams] = useSearchParams();
@@ -29,10 +32,7 @@ export default function ResetPasswordPage() {
       await resetPassword(token, newPassword);
       navigate("/explore");
     } catch (err) {
-      const message =
-        (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ??
-        "This reset link is invalid or has expired.";
-      setError(Array.isArray(message) ? message.join(" ") : message);
+      setError(apiErrorMessage(err, "This reset link is invalid or has expired."));
     } finally {
       setSubmitting(false);
     }

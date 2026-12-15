@@ -189,7 +189,8 @@
 
 .researchChartGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* minmax(0, …): a plain 1fr never shrinks below the chart canvas, so charts stayed wide after the sidebar reopened. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
 }
 
@@ -403,7 +404,7 @@
 
 @container (max-width: 1024px) {
   .researchChartGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

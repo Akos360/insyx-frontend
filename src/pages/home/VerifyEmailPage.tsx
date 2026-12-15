@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
+import { apiErrorMessage } from "../../api/errorMessage";
 import AuthLayout from "./AuthLayout";
+import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
 // Opened from the confirmation email: confirms the address, starts a session and enters the app.
 export default function VerifyEmailPage() {
+  useDocumentTitle("Confirm email");
   const navigate = useNavigate();
   const { verifyEmail } = useAuth();
   const [searchParams] = useSearchParams();
@@ -19,10 +22,7 @@ export default function VerifyEmailPage() {
     verifyEmail(token)
       .then(() => navigate("/explore", { replace: true }))
       .catch((err) => {
-        const message =
-          (err as { response?: { data?: { message?: string | string[] } } })?.response?.data?.message ??
-          "This confirmation link is invalid or has expired.";
-        setError(Array.isArray(message) ? message.join(" ") : message);
+        setError(apiErrorMessage(err, "This confirmation link is invalid or has expired."));
       });
   }, [token, verifyEmail, navigate]);
 

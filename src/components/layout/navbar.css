@@ -55,6 +55,12 @@
   gap: 10px;
 }
 
+/* Same 40px hit area as the other top-bar buttons. */
+.topNavbarActions .themeToggle {
+  height: 40px;
+  padding: 0 4px;
+}
+
 .topNavbarLogin {
   color: var(--accent-text);
   font-size: 13.5px;

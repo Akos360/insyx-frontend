@@ -15,10 +15,6 @@ const data: ChartStatsData = {
     { publication_year: 2019, paper_count: 3, avg_citations: 4, total_citations: 12 },
     { publication_year: 2020, paper_count: 8, avg_citations: 1, total_citations: 8 },
   ],
-  byField: [
-    { field: 'Physics', paper_count: 10, avg_citations: 3 },
-    { field: 'Biology', paper_count: 20, avg_citations: 5 },
-  ],
   byCountry: [
     { country_code: 'US', paper_count: 30, avg_citations: 12, total_citations: 360 },
     { country_code: 'SK', paper_count: 40, avg_citations: 4, total_citations: 160 },
@@ -115,12 +111,6 @@ describe('buildChartOption', () => {
     expect(option.series[0].data).toEqual([12, 4]);
   });
 
-  it('papers-by-field: sorts fields by paper_count descending', () => {
-    const option: any = buildChartOption('papers-by-field', data, ct);
-    expect(option.yAxis.data).toEqual(['Biology', 'Physics']);
-    expect(option.series[0].data).toEqual([20, 10]);
-  });
-
   it('withOther: folds the smallest categories into one Other bar, losing no papers', () => {
     const rows = Array.from({ length: MAX_CATEGORY_BARS + 3 }, (_, i) => ({ label: `c${i}`, paper_count: 100 - i }));
     const shown = withOther(rows);
@@ -179,6 +169,7 @@ describe('buildChartOption', () => {
     const option: any = buildChartOption('citations-by-year', data, ct);
     expect(option.xAxis.data).toEqual(['2019', '2020', '2021']);
     expect(option.series[0].data).toEqual([12, 8, 10]);
+    expect(option.tooltip.valueFormatter(12345)).toBe(`${(12345).toLocaleString()} citations`);
   });
 
   it('year-vs-citations: keeps id and real year per point, leaves out uncited papers', () => {
@@ -223,20 +214,21 @@ describe('buildChartOption', () => {
     expect(option.xAxis.data).toEqual(['Before 2016', '2016 on']);
   });
 
-  it('apc-by-publisher: sorts journals by APC, split into mostly open / mostly closed', () => {
+  it('apc-by-publisher: sorts journals by APC, shaded by open-access share', () => {
     const withClosed: ChartStatsData = {
       ...data,
       apc: [...data.apc, { source_name: 'Closed J', paper_count: 9, avg_apc: 3000, oa_pct: 10 }],
     };
     const option: any = buildChartOption('apc-by-publisher', withClosed, ct);
     expect(option.yAxis.data).toEqual(['Nature', 'Closed J', 'IEEE Access']);
-    expect(option.series[0].data).toEqual([11000, null, 1800]);
-    expect(option.series[1].data).toEqual([null, 3000, null]);
+    expect(option.series).toHaveLength(1);
+    expect(option.series[0].data).toEqual([[11000, 'Nature', 60], [3000, 'Closed J', 10], [1800, 'IEEE Access', 100]]);
+    expect(option.visualMap).toMatchObject({ dimension: 2, min: 0, max: 100, inRange: { color: ct.sequential } });
   });
 
-  it('falls back to papers-by-field for an unknown chartId', () => {
+  it('falls back to topic-trends for an unknown chartId', () => {
     const fallback: any = buildChartOption('not-a-real-chart', data, ct);
-    const explicit: any = buildChartOption('papers-by-field', data, ct);
+    const explicit: any = buildChartOption('topic-trends', data, ct);
     // JSON drops the tooltip formatter, a fresh closure per call.
     expect(JSON.stringify(fallback)).toBe(JSON.stringify(explicit));
   });
@@ -244,7 +236,6 @@ describe('buildChartOption', () => {
 
 describe('buildChartOption — axis names', () => {
   const cases: [string, string, string][] = [
-    ['papers-by-field', 'Papers', 'Field'],
     ['papers-by-type', 'Papers', 'Type'],
     ['papers-by-year', 'Year', 'Papers'],
     ['citations-by-year', 'Year', 'Citations'],
