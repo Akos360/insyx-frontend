@@ -21,7 +21,7 @@
     "@deck.gl/maplibre": "~9.4.2",
     "@fontsource/ibm-plex-mono": "^5.3.2",
     "@fontsource/ibm-plex-sans": "^5.3.1",
-    "@loaders.gl/core": "^4.5.5",
+    "@loaders.gl/core": "^5.0.10",
     "@luma.gl/core": "~9.4.0",
     "@luma.gl/engine": "~9.4.0",
     "@tanstack/query-async-storage-persister": "^5.104.5",
