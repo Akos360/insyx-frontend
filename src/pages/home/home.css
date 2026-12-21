@@ -125,6 +125,8 @@
 
 .authMain {
   display: flex;
+  flex-direction: column;
+  gap: 16px;
   align-items: center;
   justify-content: center;
   padding: 40px 24px;
@@ -328,4 +330,25 @@
   .authCard {
     padding: 24px 20px;
   }
+}
+
+.homeCheck {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--app-text-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.homeCheck input {
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--app-accent);
+}
+
+.homeCheck a {
+  color: var(--app-accent-strong);
+  font-weight: 600;
 }

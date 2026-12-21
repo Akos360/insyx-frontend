@@ -23,7 +23,7 @@ export type Credentials = {
 };
 
 // Name is optional; the backend trims it and caps it at 100 characters.
-export type RegisterInput = Credentials & { name?: string };
+export type RegisterInput = Credentials & { name?: string; acceptTerms: true };
 
 export type RegisterResult = { verificationRequired: true; email: string };
 
@@ -35,6 +35,9 @@ export async function register(credentials: RegisterInput): Promise<RegisterResu
 
 // 403 error code when a password login hits an unverified email.
 export const EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED";
+
+// 400 error code when a Google login would create a new account without accepted terms.
+export const TERMS_REQUIRED = "TERMS_REQUIRED";
 
 export async function verifyEmail(token: string): Promise<AuthUser> {
   const { data } = await api.post<AuthUser>("/auth/verify-email", { token });
@@ -80,8 +83,15 @@ export async function resetPassword(token: string, newPassword: string): Promise
   return data;
 }
 
-export async function googleLogin(idToken: string): Promise<AuthUser> {
-  const { data } = await api.post<AuthUser>("/auth/google", { idToken });
+// acceptTerms only matters when this sign-in creates the account.
+export async function googleLogin(idToken: string, acceptTerms?: boolean): Promise<AuthUser> {
+  const { data } = await api.post<AuthUser>("/auth/google", { idToken, acceptTerms });
+  return data;
+}
+
+// The account and its researches as a JSON file (GDPR access/export).
+export async function exportMyData(): Promise<Blob> {
+  const { data } = await api.get<Blob>("/users/me/export", { responseType: "blob" });
   return data;
 }
 

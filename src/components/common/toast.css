@@ -72,3 +72,18 @@
     max-width: none;
   }
 }
+
+.toastAction {
+  padding: 4px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.toastAction:hover {
+  background: var(--hover);
+}

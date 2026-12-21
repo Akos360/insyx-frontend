@@ -1,0 +1,119 @@
+.commandMenu {
+  width: min(640px, calc(100vw - 24px));
+  max-height: 70vh;
+  margin: 12vh auto auto;
+  /* No padding: a click on the dialog element itself is then always a backdrop click. */
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--pop);
+  overflow: hidden;
+}
+
+.commandMenu[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.commandMenu::backdrop {
+  background: var(--app-overlay);
+}
+
+.commandMenuInputWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+.commandMenuInput {
+  flex: 1;
+  height: 52px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.commandMenuInput::placeholder {
+  color: var(--text-3);
+}
+
+.commandMenuList {
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.commandMenuGroupLabel {
+  padding: 8px 10px 4px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+
+.commandMenuItem {
+  padding: 8px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commandMenuItemActive {
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.commandMenuStatus {
+  margin: 0;
+  padding: 0 16px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.commandMenuStatus:not(:empty) {
+  padding: 10px 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Navbar trigger: shows the shortcut so the menu is discoverable. */
+.commandMenuTrigger kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+@media (max-width: 1024px) {
+  .commandMenuTrigger kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .commandMenu {
+    margin-top: 12px;
+    max-height: calc(100vh - 24px);
+  }
+
+  .commandMenuTrigger .commandMenuTriggerLabel {
+    display: none;
+  }
+
+  .commandMenuTrigger {
+    width: 40px;
+    padding: 0;
+  }
+}

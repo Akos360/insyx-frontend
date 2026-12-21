@@ -1,28 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Link } from "react-router-dom";
-import {
-  LuBuilding2,
-  LuLayoutGrid,
-  LuSearch,
-  LuUsers,
-  LuShare2,
-  LuChartBar,
-  LuGlobe,
-  LuFolderOpen,
-  LuPanelLeftClose,
-  LuPanelLeftOpen,
-} from "react-icons/lu";
+import { LuInfo, LuLayoutGrid, LuPanelLeftClose, LuPanelLeftOpen } from "react-icons/lu";
+import LegalLinks from "../../legal/LegalLinks";
+import { exploreItems } from "./navItems";
 import "./sidebar.css";
-
-const exploreItems = [
-  { to: "/search", label: "Search", icon: LuSearch },
-  { to: "/authors", label: "Authors", icon: LuUsers },
-  { to: "/institutions", label: "Institutions", icon: LuBuilding2 },
-  { to: "/explore-net", label: "Explore Net", icon: LuShare2 },
-  { to: "/graph", label: "Graph", icon: LuChartBar },
-  { to: "/globe", label: "Globe", icon: LuGlobe },
-  { to: "/research", label: "Research", icon: LuFolderOpen },
-];
 
 const COLLAPSE_KEY = "sidebar-collapsed";
 // Keep in sync with the drawer @media in sidebar.css/navbar.css (App.css's 1024px breakpoint).
@@ -120,6 +101,15 @@ export default function Sidebar({ mobileOpen, onCloseMobile }: SidebarProps) {
             </NavLink>
           ))}
         </nav>
+
+        {/* Collapsed: one icon to About, which links on to Privacy and Terms. */}
+        {showLabels ? (
+          <LegalLinks className="sideNavFooter" />
+        ) : (
+          <Link to="/about" className="sideNavLink sideNavFooterIcon" title="About, privacy and terms" aria-label="About, privacy and terms">
+            <LuInfo aria-hidden="true" />
+          </Link>
+        )}
       </aside>
     </>
   );

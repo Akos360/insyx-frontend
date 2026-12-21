@@ -387,6 +387,7 @@ export default function PaperPage() {
                 {coAuthors.length > 1 && (
                   <select
                     className="uiSelectSm"
+                    aria-label="Sort authors"
                     value={authorSort}
                     onChange={(e) => setAuthorSort(e.target.value as typeof authorSort)}
                   >

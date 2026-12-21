@@ -15,12 +15,12 @@ const loginWithGoogle = vi.fn();
 const initialize = vi.fn();
 const renderButton = vi.fn();
 
-function renderButtonWith(clientId: string, secure: boolean, onError = vi.fn()) {
+function renderButtonWith(clientId: string, secure: boolean, onError = vi.fn(), acceptTerms?: boolean) {
   vi.stubEnv("VITE_GOOGLE_CLIENT_ID", clientId);
   vi.stubGlobal("isSecureContext", secure);
   const result = render(
     <MemoryRouter>
-      <GoogleSignInButton onError={onError} />
+      <GoogleSignInButton onError={onError} acceptTerms={acceptTerms} />
     </MemoryRouter>,
   );
   return { ...result, onError };
@@ -70,7 +70,41 @@ describe("GoogleSignInButton", () => {
 
     initialize.mock.calls[0][0].callback({ credential: "the-id-token" });
 
-    expect(loginWithGoogle).toHaveBeenCalledWith("the-id-token");
+    expect(loginWithGoogle).toHaveBeenCalledWith("the-id-token", undefined);
     await waitFor(() => expect(onError).toHaveBeenCalledWith("Google account email is not verified"));
+  });
+
+  it("tells a login without an account to register first (TERMS_REQUIRED)", async () => {
+    loginWithGoogle.mockRejectedValue({ response: { data: { message: "Terms required", code: "TERMS_REQUIRED" } } });
+    const { onError } = renderButtonWith(REAL_ID, true);
+    await waitFor(() => expect(initialize).toHaveBeenCalled());
+
+    initialize.mock.calls[0][0].callback({ credential: "the-id-token" });
+
+    await waitFor(() =>
+      expect(onError).toHaveBeenCalledWith(
+        "No Insyx account for this Google account yet. Switch to Register and accept the terms.",
+      ),
+    );
+  });
+
+  it("refuses a register-mode sign-in until the terms are accepted", async () => {
+    const { onError } = renderButtonWith(REAL_ID, true, vi.fn(), false);
+    await waitFor(() => expect(initialize).toHaveBeenCalled());
+
+    initialize.mock.calls[0][0].callback({ credential: "the-id-token" });
+
+    expect(loginWithGoogle).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith("Please accept the Terms of use and Privacy policy first.");
+  });
+
+  it("sends the accepted terms in register mode", async () => {
+    loginWithGoogle.mockResolvedValue(undefined);
+    renderButtonWith(REAL_ID, true, vi.fn(), true);
+    await waitFor(() => expect(initialize).toHaveBeenCalled());
+
+    initialize.mock.calls[0][0].callback({ credential: "the-id-token" });
+
+    expect(loginWithGoogle).toHaveBeenCalledWith("the-id-token", true);
   });
 });

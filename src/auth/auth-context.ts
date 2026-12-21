@@ -10,7 +10,7 @@ export type AuthContextValue = {
   logout: () => Promise<void>;
   logoutAll: () => Promise<void>;
   deleteAccount: (confirmation: string) => Promise<void>;
-  loginWithGoogle: (idToken: string) => Promise<void>;
+  loginWithGoogle: (idToken: string, acceptTerms?: boolean) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   updateProfile: (update: ProfileUpdate) => Promise<void>;
 };

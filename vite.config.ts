@@ -62,5 +62,14 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
     globals: true,
+    // userEvent-heavy form tests pass alone in ~4s but hit the 5s default under a full parallel run.
+    testTimeout: 15000,
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/**/*.d.ts'],
+      // A few points under the measured 47/45/47/48 %, so only a real drop fails CI.
+      thresholds: { statements: 44, branches: 42, functions: 43, lines: 45 },
+    },
   },
 })

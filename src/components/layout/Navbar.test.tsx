@@ -50,3 +50,18 @@ describe("Navbar theme toggle", () => {
     expect(screen.getByRole("button", { name: "Switch to light mode" })).toBeInTheDocument();
   });
 });
+
+describe("Navbar command menu trigger", () => {
+  it("shows the shortcut and opens the menu", () => {
+    const onOpen = vi.fn();
+    render(
+      <MemoryRouter>
+        <Navbar onOpenMobileNav={() => {}} onOpenCommandMenu={onOpen} />
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole("button", { name: /Jump to/ });
+    expect(trigger).toHaveTextContent("Ctrl K");
+    trigger.click();
+    expect(onOpen).toHaveBeenCalled();
+  });
+});

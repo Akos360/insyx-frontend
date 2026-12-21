@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LuKeyRound, LuLogOut, LuTriangleAlert, LuUser } from "react-icons/lu";
+import { LuDatabase, LuDownload, LuKeyRound, LuLogOut, LuTriangleAlert, LuUser } from "react-icons/lu";
 import PasswordInput from "../../components/common/PasswordInput";
 import { useAuth } from "../../auth/useAuth";
 import { apiErrorMessage } from "../../api/errorMessage";
+import { exportMyData } from "../../api/auth";
 import { useToast } from "../../components/common/useToast";
 import "./account.css";
 
@@ -35,6 +36,7 @@ export default function AccountPage() {
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   async function handleDetailsSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -70,6 +72,23 @@ export default function AccountPage() {
       setPasswordError(apiErrorMessage(err));
     } finally {
       setPasswordSubmitting(false);
+    }
+  }
+
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const url = URL.createObjectURL(await exportMyData());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "insyx-data.json";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("[AccountPage] data export failed", err);
+      toast.show(apiErrorMessage(err, "Couldn't download your data. Please try again."), { tone: "error" });
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -203,6 +222,25 @@ export default function AccountPage() {
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="accountSection">
+        <div className="accountSectionIntro">
+          <h2><LuDatabase aria-hidden="true" /> Your data</h2>
+          <p>Everything Insyx stores about you: account details and your research.</p>
+        </div>
+        <div className="accountSectionBody">
+          <div className="accountActionRow">
+            <div>
+              <p className="accountActionTitle">Download my data</p>
+              <p className="accountActionHelp">A JSON file with your account and all your research.</p>
+            </div>
+            <button type="button" className="uiBtn uiBtnSecondary" disabled={exporting} onClick={() => void handleExport()}>
+              <LuDownload aria-hidden="true" />
+              {exporting ? "Preparing…" : "Download my data"}
+            </button>
+          </div>
+        </div>
       </section>
 
       <section className="accountSection accountDanger">

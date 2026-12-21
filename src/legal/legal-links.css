@@ -1,0 +1,16 @@
+.legalLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+
+.legalLinks a {
+  color: var(--text-3);
+  text-decoration: none;
+}
+
+.legalLinks a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}

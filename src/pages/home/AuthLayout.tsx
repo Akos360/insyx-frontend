@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { LuChartColumn, LuFolderOpen, LuGlobe, LuSearch } from "react-icons/lu";
 import ThemeToggle from "../../components/layout/ThemeToggle";
+import LegalLinks from "../../legal/LegalLinks";
 import "./home.css";
 
 const FEATURES = [
@@ -66,6 +67,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
       <section className="authMain">
         <div className="authCard">{children}</div>
+        <LegalLinks />
       </section>
     </main>
   );

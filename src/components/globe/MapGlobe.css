@@ -15,9 +15,8 @@
   background: var(--app-bg);
 }
 
-/* Hide the MapLibre logo in the compact view. */
-.mapGlobeWrapperCompact .maplibregl-ctrl-bottom-left,
-.mapGlobeWrapperCompact .maplibregl-ctrl-bottom-right {
+/* Hide the MapLibre logo in the compact view; the attribution (bottom right) must stay. */
+.mapGlobeWrapperCompact .maplibregl-ctrl-bottom-left {
   display: none;
 }
 
@@ -95,6 +94,9 @@
 .globeArcsToggleBtnOn,
 .globeToggleBtnOn           { color: var(--accent-text); background: var(--accent-soft); }
 
+/* Attribution sits left of the toggle column (10 right + 36 wide + 6 gap, minus its own 10px margin). */
+.mapGlobeWrapper .maplibregl-ctrl-bottom-right { right: 42px; }
+
 /* Compact: push MapLibre's ctrl group below the 25px expand button in the card corner. */
 .mapGlobeWrapperCompact .maplibregl-ctrl-top-right {
   top: 30px;
@@ -113,15 +115,18 @@
   right: 370px;
   transition: right 220ms cubic-bezier(0.4, 0, 0.2, 1);
 }
+.globeMapAreaPanelOpen .maplibregl-ctrl-bottom-right { right: 402px; }
 
 @container (max-width: 1024px) {
   .globeMapAreaPanelOpen .maplibregl-ctrl-top-right { right: 300px; }
   .globeMapAreaPanelOpen .globeBtn                  { right: 310px; }
+  .globeMapAreaPanelOpen .maplibregl-ctrl-bottom-right { right: 342px; }
 }
 
 @container (max-width: 640px) {
   .globeMapAreaPanelOpen .maplibregl-ctrl-top-right { right: 0; }
   .globeMapAreaPanelOpen .globeBtn                  { right: 10px; }
+  .globeMapAreaPanelOpen .maplibregl-ctrl-bottom-right { right: 42px; }
 }
 
 /* ─── Legend (bottom-left is free: all controls are top-right) ─── */

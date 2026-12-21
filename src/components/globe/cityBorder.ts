@@ -17,7 +17,19 @@ type NominatimFeature = Feature & {
   properties: { addresstype?: string; address?: { city?: string; town?: string; country_code?: string } };
 };
 
+// Nominatim's usage policy allows at most one request per second; each call reserves the next free slot.
+const MIN_INTERVAL_MS = 1000;
+let nextSlot = 0;
+
+function waitForSlot(): Promise<void> {
+  const now = Date.now();
+  const at = Math.max(now, nextSlot);
+  nextSlot = at + MIN_INTERVAL_MS;
+  return at > now ? new Promise((resolve) => setTimeout(resolve, at - now)) : Promise.resolve();
+}
+
 async function nominatim(path: string): Promise<NominatimFeature | undefined> {
+  await waitForSlot();
   const res = await fetch(`${NOMINATIM}${path}&${AREA_PARAMS}`, { headers: { Accept: "application/json" } });
   if (!res.ok) throw new Error(`Nominatim ${res.status}`);
   return ((await res.json()) as FeatureCollection).features?.[0] as NominatimFeature | undefined;

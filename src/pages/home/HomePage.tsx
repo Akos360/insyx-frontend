@@ -10,6 +10,8 @@ import PasswordInput from "../../components/common/PasswordInput";
 import HoneypotField from "../../components/auth/HoneypotField";
 import { useDocumentTitle } from "../../lib/useDocumentTitle";
 
+const TERMS_MESSAGE = "Please accept the Terms of use and Privacy policy.";
+
 export default function HomePage() {
   const navigate = useNavigate();
   const { user, loading, login, register } = useAuth();
@@ -23,6 +25,7 @@ export default function HomePage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [website, setWebsite] = useState(""); // honeypot — real users never fill this
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Success/info text (e.g. "check your inbox"), shown where errors go.
@@ -48,12 +51,16 @@ export default function HomePage() {
       setError("Passwords don't match.");
       return;
     }
+    if (isRegister && !acceptTerms) {
+      setError(TERMS_MESSAGE);
+      return;
+    }
 
     setSubmitting(true);
     try {
       const credentials = { email, password, website };
       if (isRegister) {
-        const result = await register({ ...credentials, name: name.trim() || undefined });
+        const result = await register({ ...credentials, name: name.trim() || undefined, acceptTerms: true });
         setMode("login");
         setPassword("");
         setConfirmPassword("");
@@ -141,6 +148,17 @@ export default function HomePage() {
               </label>
             ) : null}
 
+            {isRegister ? (
+              <label className="homeCheck">
+                <input type="checkbox" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
+                <span>
+                  I agree to the{" "}
+                  <Link to="/terms" target="_blank" rel="noreferrer">Terms of use</Link> and{" "}
+                  <Link to="/privacy" target="_blank" rel="noreferrer">Privacy policy</Link>
+                </span>
+              </label>
+            ) : null}
+
             <HoneypotField value={website} onChange={setWebsite} />
 
             {error ? <p className="homeError" role="alert">{error}</p> : null}
@@ -161,7 +179,7 @@ export default function HomePage() {
               <div className="homeDivider">
                 <span>or continue with</span>
               </div>
-              <GoogleSignInButton onError={setError} />
+              <GoogleSignInButton onError={setError} acceptTerms={isRegister ? acceptTerms : undefined} />
             </>
           ) : null}
 

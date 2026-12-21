@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import ReactECharts from "echarts-for-react";
 import { LuTrash2, LuX } from "react-icons/lu";
 import {
-  deleteResearch, getResearch, getResearchInstitutions, getResearchWorks, removeResearchItem,
+  deleteResearch, getResearch, getResearchInstitutions, getResearchWorks, listResearch, removeResearchItem,
   updateResearch, updateResearchItem, type ResearchDetail, type ResearchFilters, type ResearchItem,
-  type ResearchItemKind,
+  type ResearchItemKind, type ResearchSummary,
 } from "../../api/research";
 import { getWorkDomains, getWorkFields } from "../../api/works";
 import BackLink from "../../components/common/BackLink";
 import ErrorState from "../../components/common/ErrorState";
 import Pagination from "../../components/common/Pagination";
+import { useToast } from "../../components/common/useToast";
+import { ACTION_TOAST_MS, type ToastContextValue } from "../../components/common/toast-context";
 import ChartStatus from "../../components/charts/ChartStatus";
 import PoolFiltersEditor from "../../components/research/PoolFiltersEditor";
 import ResearchMap from "../../components/research/ResearchMap";
@@ -35,6 +37,33 @@ type TabId = (typeof TABS)[number]["id"];
 
 const PAGE_SIZE = 50;
 const NOTES_SAVE_DELAY_MS = 800;
+const LIST_KEY = ["research", "list"];
+
+// Hides the research from the list now and deletes it only once the undo toast has run out.
+// shortcut: the timer lives in this tab, so closing it before the toast ends keeps the research; move to a server-side soft delete if that matters.
+function deleteWithUndo(id: string, qc: QueryClient, toast: ToastContextValue) {
+  // Load the list first if it isn't cached, so the list page can't fetch the research back in.
+  void qc.ensureQueryData({ queryKey: LIST_KEY, queryFn: listResearch })
+    .then(() => qc.setQueryData<ResearchSummary[]>(LIST_KEY, (rs) => rs?.filter((r) => r.id !== id)))
+    .catch(() => {});
+  const timer = setTimeout(() => {
+    deleteResearch(id)
+      .catch((err) => {
+        console.error("[ResearchPage] delete failed", err);
+        toast.show("Couldn't delete the research.", { tone: "error" });
+      })
+      .finally(() => qc.invalidateQueries({ queryKey: LIST_KEY }));
+  }, ACTION_TOAST_MS);
+  toast.show("Research deleted.", {
+    action: {
+      label: "Undo",
+      onClick: () => {
+        clearTimeout(timer);
+        qc.invalidateQueries({ queryKey: LIST_KEY });
+      },
+    },
+  });
+}
 
 export default function ResearchPage() {
   const { researchId = "" } = useParams<{ researchId: string }>();
@@ -42,6 +71,7 @@ export default function ResearchPage() {
   const tab: TabId = (TABS.find((t) => t.id === params.get("tab"))?.id ?? "charts");
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const toast = useToast();
 
   const { data: research, isPending, isError, refetch, isFetching } = useQuery({
     queryKey: ["research", researchId, "detail"],
@@ -56,15 +86,6 @@ export default function ResearchPage() {
   const update = useMutation({
     mutationFn: (body: Parameters<typeof updateResearch>[1]) => updateResearch(researchId, body),
     onSuccess: invalidate,
-  });
-
-  const remove = useMutation({
-    mutationFn: () => deleteResearch(researchId),
-    onSuccess: () => {
-      qc.removeQueries({ queryKey: ["research", researchId] });
-      qc.invalidateQueries({ queryKey: ["research", "list"] });
-      navigate("/research");
-    },
   });
 
   if (isPending) return <main className="researchPage"><p className="researchMuted">Loading…</p></main>;
@@ -95,7 +116,9 @@ export default function ResearchPage() {
         onRename={(name) => update.mutate({ name })}
         onDescribe={(description) => update.mutate({ description })}
         onDelete={() => {
-          if (window.confirm(`Delete "${research.name}" with all its saved items and notes? This cannot be undone.`)) remove.mutate();
+          // Keep the detail cache (no removeQueries): removing it re-renders this still-mounted page into a refetch (404).
+          deleteWithUndo(researchId, qc, toast);
+          navigate("/research");
         }}
       />
 

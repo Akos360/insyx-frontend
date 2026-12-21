@@ -51,8 +51,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setUser(null);
   }, []);
 
-  const loginWithGoogle = useCallback(async (idToken: string) => {
-    const loggedInUser = await authApi.googleLogin(idToken);
+  const loginWithGoogle = useCallback(async (idToken: string, acceptTerms?: boolean) => {
+    const loggedInUser = await authApi.googleLogin(idToken, acceptTerms);
     setUser(loggedInUser);
   }, []);
 

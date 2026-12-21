@@ -139,6 +139,16 @@
   padding: 0;
 }
 
+/* Pinned to the bottom of the sidebar. */
+.sideNavFooter,
+.sideNavFooterIcon {
+  margin-top: auto;
+}
+
+.sideNavFooter {
+  padding: 0 10px 4px;
+}
+
 .sidebarOverlay {
   display: none;
 }

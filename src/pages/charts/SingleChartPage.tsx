@@ -408,6 +408,7 @@ export default function SingleChartPage() {
               </div>
               <select
                 className="uiSelectSm"
+                aria-label="Field"
                 style={{ width: '100%' }}
                 value={field}
                 onChange={e => setField(e.target.value)}

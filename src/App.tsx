@@ -13,6 +13,9 @@ const HomePage = lazy(() => import("./pages/home/HomePage"));
 const ForgotPasswordPage = lazy(() => import("./pages/home/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("./pages/home/ResetPasswordPage"));
 const VerifyEmailPage = lazy(() => import("./pages/home/VerifyEmailPage"));
+const PrivacyPage = lazy(() => import("./pages/legal/PrivacyPage"));
+const TermsPage = lazy(() => import("./pages/legal/TermsPage"));
+const AboutPage = lazy(() => import("./pages/legal/AboutPage"));
 const ExplorePage = lazy(() => import("./pages/explore/ExplorePage"));
 const SearchPage = lazy(() => import("./pages/search/SearchPage"));
 const ExploreNetPage = lazy(() => import("./pages/network/ExploreNetPage"));
@@ -43,6 +46,9 @@ export default function App() {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/verify-email" element={<VerifyEmailPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
+                <Route path="/terms" element={<TermsPage />} />
+                <Route path="/about" element={<AboutPage />} />
                 <Route element={<RequireAuth />}>
                 <Route element={<AppShell />}>
                   <Route path="/explore" element={<ExplorePage />} />

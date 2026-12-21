@@ -4,10 +4,12 @@ import Navbar from "./Navbar";
 import Sidebar from "./Sidebar";
 import { useIdlePrefetch } from "../../lib/useIdlePrefetch";
 import { PageLoading } from "../common/PageState";
+import CommandMenu from "../command/CommandMenu";
 import "./app-shell.css";
 
 export default function AppShell() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
   useIdlePrefetch();
@@ -29,7 +31,9 @@ export default function AppShell() {
         menuButtonRef={menuButtonRef}
         mobileNavOpen={mobileNavOpen}
         onOpenMobileNav={() => setMobileNavOpen(true)}
+        onOpenCommandMenu={() => setCommandOpen(true)}
       />
+      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} />
       <div className="appShellBody">
         <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={closeMobileNav} />
         <div className="appShellContent">

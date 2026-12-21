@@ -23,6 +23,8 @@ jobs:
       cancel-in-progress: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history for the secret scan
 
       - uses: actions/setup-node@v4
         with:
@@ -31,11 +33,23 @@ jobs:
 
       - run: npm ci
 
+      # Production deps only, high+ severity: known moderate dev-tool advisories don't block.
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
+      # Production deps must be permissive or font licences; copyleft or unknown licences fail the build.
+      - name: Licence check
+        run: npx --yes license-checker-rseidelsohn@4.4.2 --production --excludePrivatePackages --onlyAllow "MIT;MIT-0;ISC;0BSD;BSD-2-Clause;BSD-3-Clause;Apache-2.0;BlueOak-1.0.0;PSF-2.0;Python-2.0;OFL-1.1;CC0-1.0;CC-BY-4.0;Unlicense" --summary
+
+      # Scans the whole git history for committed keys and tokens.
+      - name: Secret scan
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 git /repo --no-banner --redact
+
       - name: Lint
         run: npm run lint
 
-      - name: Unit tests
-        run: npm test
+      - name: Unit tests with coverage gate
+        run: npm run test:cov
 
       # tsc -b + vite build. No VITE_* keys here: the bundle just builds without them.
       - name: Type check and build
@@ -68,12 +82,13 @@ jobs:
       - name: Rebuild and restart
         run: docker compose up -d --build
 
+      # Goes through nginx's /v1 proxy, so it proves the frontend serves and reaches the API.
       - name: Health check
         run: |
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8081/ > /dev/null; then
-              echo "Frontend up"; exit 0
+            if curl -fsS http://127.0.0.1:8081/v1/works/health > /dev/null; then
+              echo "Frontend up and reaching the API"; exit 0
             fi
             sleep 5
           done
-          echo "Frontend did not come up in time"; docker logs --tail 80 insyx-frontend; exit 1
+          echo "Frontend did not reach the API in time"; docker logs --tail 80 insyx-frontend; exit 1

@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useAfterLoginPath } from "../../auth/afterLoginPath";
 import { useAuth } from "../../auth/useAuth";
 import { useTheme } from "../../theme/useTheme";
-import { apiErrorMessage } from "../../api/errorMessage";
+import { apiErrorCode, apiErrorMessage } from "../../api/errorMessage";
+import { TERMS_REQUIRED } from "../../api/auth";
 import "./google-sign-in-button.css";
 
 // Google Identity Services has no npm types package.
@@ -69,15 +70,22 @@ export function isGoogleSignInAvailable(): boolean {
 
 type GoogleSignInButtonProps = {
   onError?: (message: string) => void;
+  // Register mode passes the terms checkbox (sign-in is refused while false); login mode leaves it out.
+  acceptTerms?: boolean;
 };
 
-export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps) {
+export default function GoogleSignInButton({ onError, acceptTerms }: GoogleSignInButtonProps) {
   const { theme } = useTheme();
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const afterLogin = useAfterLoginPath();
   const buttonRef = useRef<HTMLDivElement>(null);
   const available = isGoogleSignInAvailable();
+  // Read at click time, so ticking the box doesn't re-render Google's button.
+  const acceptTermsRef = useRef(acceptTerms);
+  useEffect(() => {
+    acceptTermsRef.current = acceptTerms;
+  }, [acceptTerms]);
 
   useEffect(() => {
     if (!available) return;
@@ -90,9 +98,19 @@ export default function GoogleSignInButton({ onError }: GoogleSignInButtonProps)
         window.google.accounts.id.initialize({
           client_id: import.meta.env.VITE_GOOGLE_CLIENT_ID as string,
           callback: (response) => {
-            loginWithGoogle(response.credential)
+            if (acceptTermsRef.current === false) {
+              onError?.("Please accept the Terms of use and Privacy policy first.");
+              return;
+            }
+            loginWithGoogle(response.credential, acceptTermsRef.current)
               .then(() => navigate(afterLogin, { replace: true }))
-              .catch((err) => onError?.(apiErrorMessage(err, "Google sign-in failed. Please try again.")));
+              .catch((err) =>
+                onError?.(
+                  apiErrorCode(err) === TERMS_REQUIRED
+                    ? "No Insyx account for this Google account yet. Switch to Register and accept the terms."
+                    : apiErrorMessage(err, "Google sign-in failed. Please try again."),
+                ),
+              );
           },
         });
         window.google.accounts.id.renderButton(buttonRef.current, {

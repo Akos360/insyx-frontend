@@ -500,7 +500,8 @@ export default function MapGlobe({ compact = false, onInstitutionClick }: MapGlo
       zoom: fitZoomToContainer(clientWidth, clientHeight),
       pitch: initialView.pitch,
       bearing: initialView.bearing,
-      attributionControl: false,
+      // MapTiler and OpenStreetMap require visible attribution.
+      attributionControl: { compact: true },
     });
 
     map.addControl(

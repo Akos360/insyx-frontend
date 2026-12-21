@@ -100,6 +100,7 @@ export default function GraphPage() {
         </div>
         <select
           className="graphFilterSelect"
+          aria-label="Show chart"
           value={chartFilter}
           onChange={(e) => setChartFilter(e.target.value)}
         >
