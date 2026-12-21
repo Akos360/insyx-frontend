@@ -178,7 +178,7 @@ docker compose down
 
 ## CI and Releases
 
-CI (`.github/workflows/ci-cd.yml`) runs on every push/PR to `main`: `npm audit --omit=dev --audit-level=high`, a licence check (production deps must have a permissive licence), a gitleaks scan of the git history for committed secrets, lint, unit tests with the coverage gate, the build and the Docker image build. The deploy job's health check requests `/v1/works/health` through nginx, so it proves the frontend reaches the API. Dependabot proposes npm and Actions updates weekly.
+CI (`.github/workflows/ci-cd.yml`) runs on every push/PR to `main`: `npm audit --omit=dev --audit-level=high`, a licence check (production deps must have a permissive licence), a gitleaks scan of the git history for committed secrets, lint, unit tests with the coverage gate, the build and the Docker image build. The deploy job's health check requests `/v1/works/health` through nginx, so it proves the frontend reaches the API. Dependency updates are done by hand; GitHub Dependabot alerts (no automatic PRs) flag vulnerable packages.
 
 The version lives in `package.json` (SemVer, bumped per thesis milestone: `0.2.0` = DP2). Push a matching tag (`git tag v0.2.0 && git push origin v0.2.0`) on a commit that passed CI; `.github/workflows/release.yml` checks the tag matches `package.json` and creates a GitHub release with generated notes and the source ZIP.
 
